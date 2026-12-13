@@ -9,7 +9,7 @@
 
 ## 플레이
 
-브라우저에서 실행합니다. (GitHub Pages 배포 후 링크 추가)
+브라우저에서 실행합니다: https://wbmaker2.github.io/one-drop-lab/
 
 ## 조작
 

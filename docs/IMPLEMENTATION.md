@@ -87,7 +87,7 @@ python3 -m http.server 8080 --directory one-drop-lab/build/web
 ```
 
 - GitHub Pages: `build/web` 내용을 `gh-pages` 브랜치에 올림
-- 플레이 URL: (배포 후 기록)
+- 플레이 URL: https://wbmaker2.github.io/one-drop-lab/
 - 빌드에 비밀 키 없음. 서버·계정·개인정보 수집 없음.
 
 ## 6. Godot AI MCP

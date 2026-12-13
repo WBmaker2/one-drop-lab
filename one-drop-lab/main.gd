@@ -322,7 +322,7 @@ func _on_update_requested() -> void:
 	body += "• 제목 화면과 연구소 마당을 만들었어요.\n"
 	body += "• 5명의 손님과 조제대 퍼즐을 넣었어요.\n"
 	body += "• 붓기, 넘침, 모자람, 힌트, 별, 저장을 구현했어요.\n"
-	body += "• GitHub Pages 배포를 준비했어요.\n"
+	body += "• GitHub Pages에 배포했어요: wbmaker2.github.io/one-drop-lab\n"
 	var modal := SimpleModalScript.new()
 	modal.setup("업데이트 내역", body, 760, 540)
 	modal.closed.connect(func() -> void: modal.queue_free())
