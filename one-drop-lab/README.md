@@ -11,6 +11,14 @@
 
 브라우저에서 실행합니다: https://wbmaker2.github.io/one-drop-lab/
 
+## 스크린샷
+
+| 타이틀 | 마당 |
+|---|---|
+| ![타이틀](../docs/screenshots/title.png) | ![마당](../docs/screenshots/hub.png) |
+
+![조제대](../docs/screenshots/bench.png)
+
 ## 조작
 
 | 동작 | 마우스 / 터치 | 키보드 |
