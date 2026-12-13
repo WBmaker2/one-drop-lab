@@ -21,11 +21,13 @@ func _default_data() -> Dictionary:
 		"best_pours": {},
 		"cleared": [],
 		"seen_guests": [],
+		"tutorial_done": false,
 		"settings": {
 			"music": true,
 			"sfx": true,
 			"reduced_motion": false,
 			"large_text": false,
+			"text_scale": 0,
 			"relaxed": false,
 			"touch_controls": "auto",
 		},
@@ -99,6 +101,15 @@ func best_pours_for(index: int) -> int:
 	return int(data.get("best_pours", {}).get(level_id(index), 0))
 
 
+func tutorial_done() -> bool:
+	return bool(data.get("tutorial_done", false))
+
+
+func set_tutorial_done() -> void:
+	data["tutorial_done"] = true
+	save_game()
+
+
 func total_stars() -> int:
 	var total := 0
 	for i in Levels.count():
@@ -133,6 +144,16 @@ func next_uncleared_index() -> int:
 		if not is_cleared(i):
 			return i
 	return Levels.count() - 1
+
+
+func text_scale() -> float:
+	match int(setting("text_scale", 0)):
+		1:
+			return 1.12
+		2:
+			return 1.24
+		_:
+			return 1.0
 
 
 func setting(key: String, fallback: Variant = false) -> Variant:

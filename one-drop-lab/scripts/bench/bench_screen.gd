@@ -22,7 +22,10 @@ var hint_used := false
 var finished := false
 var pouring := false
 var reduced_motion := false
+var challenge := false
 var _generation := 0
+var _level_started_ms := 0
+var _first_decision_logged := false
 
 var _pour_label: Label
 var _pour_button: Button
@@ -30,6 +33,13 @@ var _hint_button: Button
 var _pause_button: Button
 var _hint_panel: PanelContainer
 var _hint_label: Label
+var _tutorial_panel: PanelContainer
+var _tutorial_label: Label
+var _tutorial_active := false
+var _tutorial_stage := 0
+var _idle_time := 0.0
+var _auto_nudged := false
+var _hint_pulse: Tween
 var _notice_label: Label
 var _fail_layer: Control
 var _fail_title: Label
@@ -38,9 +48,10 @@ var _bottles_box: HBoxContainer
 var _cups_box: HBoxContainer
 
 
-func setup(index: int, attempt: int = 0) -> void:
+func setup(index: int, attempt: int = 0, is_challenge: bool = false) -> void:
 	level_index = index
 	attempt_index = attempt
+	challenge = is_challenge
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
 
 
@@ -48,17 +59,73 @@ func _ready() -> void:
 	theme = UI.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	level = Levels.get_level(level_index)
+	if challenge:
+		level.pour_limit = int(level.optimal)
+		level.title = "도전: " + str(level.title)
+		level.hints = ["도전 모드예요. 4번 안에 세 잔을 모두 맞춰 보세요."]
 	cups_data = level.cups
 	bottles_data = level.bottles
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
 	GameState.mark_seen(level_index)
+	_level_started_ms = Time.get_ticks_msec()
+	Log.event("level_ready", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"optimal": int(level.optimal),
+		"limit": int(level.pour_limit),
+		"challenge": challenge,
+		"cups": cups_data.size(),
+		"bottles": bottles_data.size(),
+	})
 	_build()
 	_setup_cups()
 	_setup_bottles()
 	selected_cup = 0 if cups.size() == 1 else -1
 	_update_cup_selection()
 	_update_all()
+	_start_tutorial_if_needed()
 	AudioManager.play_sfx("pick", -8.0)
+
+
+func _start_tutorial_if_needed() -> void:
+	if level_index != 0 or GameState.tutorial_done():
+		return
+	_tutorial_active = true
+	_tutorial_stage = 0
+	_tutorial_label.text = "병을 눌러 고르고, 잔을 눌러 부어 보세요."
+	_tutorial_panel.visible = true
+	if not bottle_cards.is_empty():
+		bottle_cards[0].set_highlight(true)
+
+
+func _finish_tutorial() -> void:
+	if not _tutorial_active:
+		return
+	_tutorial_active = false
+	_tutorial_panel.visible = false
+	for card in bottle_cards:
+		card.set_highlight(false)
+	GameState.set_tutorial_done()
+
+
+func _process(delta: float) -> void:
+	if finished or pouring or _tutorial_active:
+		return
+	_idle_time += delta
+	if _idle_time >= 9.0 and not _auto_nudged and hint_level == 0:
+		_auto_nudged = true
+		_show_notice("막혔다면 아래의 힌트 버튼을 눌러 볼까요?")
+		_pulse_control(_hint_button, UI.GOLD_LIGHT)
+
+
+func _pulse_control(control: Control, color: Color, loops: int = 3) -> void:
+	if control == null or reduced_motion:
+		return
+	if _hint_pulse != null and _hint_pulse.is_valid():
+		_hint_pulse.kill()
+	_hint_pulse = create_tween().set_loops(loops)
+	_hint_pulse.tween_property(control, "modulate", color, 0.28)
+	_hint_pulse.tween_property(control, "modulate", Color.WHITE, 0.28)
 
 
 func _build() -> void:
@@ -223,6 +290,30 @@ func _build() -> void:
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_margin.add_child(_hint_label)
 
+	# First-time tutorial bubble.
+	var tutorial_holder := CenterContainer.new()
+	tutorial_holder.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	tutorial_holder.offset_top = -360
+	tutorial_holder.offset_bottom = -294
+	tutorial_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(tutorial_holder)
+	_tutorial_panel = PanelContainer.new()
+	_tutorial_panel.add_theme_stylebox_override("panel", _round_style(Color(UI.CREAM, 0.99), 18, Color(UI.GOLD_DARK, 0.9), 4))
+	_tutorial_panel.custom_minimum_size = Vector2(880, 0)
+	_tutorial_panel.visible = false
+	_tutorial_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tutorial_holder.add_child(_tutorial_panel)
+	var tutorial_margin := MarginContainer.new()
+	tutorial_margin.add_theme_constant_override("margin_left", 18)
+	tutorial_margin.add_theme_constant_override("margin_right", 18)
+	tutorial_margin.add_theme_constant_override("margin_top", 10)
+	tutorial_margin.add_theme_constant_override("margin_bottom", 10)
+	_tutorial_panel.add_child(tutorial_margin)
+	_tutorial_label = UI.label("", 19, UI.INK, true)
+	_tutorial_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_margin.add_child(_tutorial_label)
+
 	# Failure overlay.
 	_fail_layer = Control.new()
 	_fail_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -291,7 +382,7 @@ func _setup_cups() -> void:
 			cup_button.toggle_mode = true
 			cup_button.custom_minimum_size = Vector2(170, 56)
 			cup_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			cup_button.add_theme_font_size_override("font_size", 16)
+			cup_button.add_theme_font_size_override("font_size", UI.s(16))
 			cup_button.pressed.connect(_on_cup_select.bind(i))
 			label = cup_button
 		else:
@@ -333,6 +424,22 @@ func _on_bottle_pressed(index: int) -> void:
 		selected_bottle = index
 	if selected_cup < 0 and cups.size() == 1:
 		selected_cup = 0
+	if selected_bottle >= 0 and not _first_decision_logged:
+		_first_decision_logged = true
+		var elapsed := float(Time.get_ticks_msec() - _level_started_ms) / 1000.0
+		Log.event("first_decision", {
+			"level": str(level.id),
+			"attempt": attempt_index,
+			"bottle": (bottles_data[selected_bottle].amount as Fraction).to_text(),
+			"seconds": snappedf(elapsed, 0.01),
+		})
+	if _tutorial_active and _tutorial_stage == 0 and selected_bottle >= 0:
+		_tutorial_stage = 1
+		_tutorial_label.text = "좋아요! 이제 잔을 누르거나 아래의 붓기 버튼을 누르세요."
+		for card in bottle_cards:
+			card.set_highlight(false)
+		_pulse_control(_pour_button, UI.GOLD_LIGHT)
+	_idle_time = 0.0
 	_update_cards()
 	_update_cup_selection()
 	_update_preview()
@@ -343,6 +450,7 @@ func _on_bottle_pressed(index: int) -> void:
 func _on_cup_pressed(index: int) -> void:
 	if finished or pouring:
 		return
+	_idle_time = 0.0
 	if selected_bottle < 0:
 		selected_cup = index
 		_update_cup_selection()
@@ -383,12 +491,24 @@ func _pour() -> void:
 		_show_notice("이 병은 이 잔에 맞지 않아요.")
 		return
 	pouring = true
+	_idle_time = 0.0
+	_finish_tutorial()
 	_hide_hint()
 	_update_interactive()
 	var gen := _generation
 	var old_amount: Fraction = cup.bands[band_index].current
 	var added: Fraction = bottle.amount
 	var new_amount := old_amount.add(added)
+	Log.event("pour", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"cup": selected_cup,
+		"bottle": added.to_text(),
+		"before": old_amount.to_text(),
+		"after": new_amount.to_text(),
+		"target": (cup.bands[band_index].target as Fraction).to_text(),
+		"pours": pours_used + 1,
+	})
 	var new_amounts: Array = cup.get_currents()
 	new_amounts[band_index] = new_amount
 	pours_used += 1
@@ -447,6 +567,21 @@ func _success() -> void:
 		cup.set_locked(true)
 	var stars := _calculate_stars()
 	var perfect := attempt_index == 0 and pours_used == int(level.optimal) and not hint_used
+	Log.event("level_clear", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"stars": stars,
+		"pours": pours_used,
+		"optimal": int(level.optimal),
+		"perfect": perfect,
+		"hint_used": hint_used,
+	})
+	if level_index == Levels.count() - 1 and attempt_index == 0:
+		Log.event("transfer_success", {
+			"level": str(level.id),
+			"pours": pours_used,
+			"stars": stars,
+		})
 	_update_interactive()
 	await get_tree().create_timer(0.8 if not reduced_motion else 0.2).timeout
 	if gen != _generation:
@@ -474,6 +609,15 @@ func _fail_overflow(cup: BeakerView, band_index: int, excess: Fraction) -> void:
 	var prefix := "" if label == "" else label + "이 "
 	var title := "앗, 넘쳤어요"
 	var cause := "%s%s만큼 넘쳤어요. 목표는 %s예요." % [prefix, excess.to_text(), (band.target as Fraction).to_text()]
+	Log.event("level_fail", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"reason": "overflow",
+		"excess": excess.to_text(),
+		"cup": cup.cup_index,
+		"band": label,
+		"pours": pours_used,
+	})
 	_show_fail(title, cause)
 	_update_interactive()
 
@@ -493,6 +637,13 @@ func _fail_shortfall() -> void:
 				var color_label := str(band.get("label", ""))
 				var prefix := "" if color_label == "" else color_label + "이 "
 				parts.append("%s%s만큼 모자라요" % [prefix, gap.to_text()])
+	Log.event("level_fail", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"reason": "shortfall",
+		"gaps": parts,
+		"pours": pours_used,
+	})
 	_show_fail("조금 모자라요", " · ".join(parts))
 	_update_interactive()
 
@@ -518,6 +669,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_hint_pressed() -> void:
 	if finished or pouring:
 		return
+	_idle_time = 0.0
+	_finish_tutorial()
 	var hints: Array = level.hints
 	if hints.is_empty():
 		return
@@ -526,6 +679,13 @@ func _on_hint_pressed() -> void:
 		text = "병을 하나 골라 붓고, 남은 양을 확인해 보세요."
 	hint_level += 1
 	hint_used = true
+	Log.event("hint", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"depth": hint_level,
+		"text": text,
+		"pours": pours_used,
+	})
 	_hint_label.text = text
 	_hint_panel.visible = true
 	AudioManager.play_sfx("page", -6.0)
@@ -617,6 +777,15 @@ func _update_interactive() -> void:
 func restart() -> void:
 	_generation += 1
 	attempt_index += 1
+	_idle_time = 0.0
+	_auto_nudged = false
+	_finish_tutorial()
+	Log.event("retry", {
+		"level": str(level.id),
+		"attempt": attempt_index,
+		"pours": pours_used,
+		"hint_level": hint_level,
+	})
 	finished = false
 	pouring = false
 	selected_bottle = -1
@@ -635,6 +804,9 @@ func restart() -> void:
 		bottle_cards[i].setup(bottles_data[i], i, false)
 		bottle_cards[i].set_selected(false)
 	_update_all()
+	if attempt_index >= 2 and hint_level == 0:
+		_show_notice("두 번째 시도예요. 막혔다면 힌트를 눌러 볼까요?")
+		_pulse_control(_hint_button, UI.GOLD_LIGHT)
 	AudioManager.play_sfx("pick", -8.0)
 
 

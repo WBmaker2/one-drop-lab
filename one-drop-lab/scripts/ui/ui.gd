@@ -17,6 +17,11 @@ const WHITE := Color("#FFFFFF")
 static var _theme: Theme
 static var _regular: Font
 static var _bold: Font
+static var text_scale := 1.0
+
+
+static func s(size: int) -> int:
+	return int(round(float(size) * text_scale))
 
 
 static func regular() -> Font:
@@ -129,7 +134,7 @@ static func label(text: String, size: int = 24, color: Color = INK, is_bold: boo
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", bold() if is_bold else regular())
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", s(size))
 	l.add_theme_color_override("font_color", color)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return l
@@ -141,6 +146,7 @@ static func button(text: String, primary: bool = true) -> Button:
 	b.custom_minimum_size = Vector2(0, 56)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", s(24))
 	if not primary:
 		var normal := _button_style(Color(PANEL, 0.96), PANEL_DARK, 4)
 		var hover := _button_style(Color(PANEL.lightened(0.12), 1.0), PANEL_DARK, 4)
@@ -157,7 +163,7 @@ static func button(text: String, primary: bool = true) -> Button:
 		b.add_theme_color_override("font_color", CREAM)
 		b.add_theme_color_override("font_hover_color", WHITE)
 		b.add_theme_color_override("font_pressed_color", CREAM)
-		b.add_theme_font_size_override("font_size", 21)
+		b.add_theme_font_size_override("font_size", s(21))
 	return b
 
 

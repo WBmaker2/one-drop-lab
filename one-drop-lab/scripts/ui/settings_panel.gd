@@ -2,7 +2,10 @@ extends Control
 
 signal closed
 signal reset_done
+signal playtest_requested
+signal text_scale_changed
 
+var _text_btn: Button
 var _music_btn: Button
 var _sfx_btn: Button
 var _motion_btn: Button
@@ -45,6 +48,9 @@ func _build() -> void:
 	box.add_child(title)
 	box.add_child(UI.spacer(4))
 
+	_text_btn = UI.button("", false)
+	_text_btn.pressed.connect(_cycle_text_scale)
+	box.add_child(_text_btn)
 	_music_btn = UI.button("", false)
 	_music_btn.pressed.connect(func() -> void: _toggle("music"))
 	box.add_child(_music_btn)
@@ -60,9 +66,19 @@ func _build() -> void:
 	var note := UI.label("설정은 바로 저장돼요.", 14, Color(UI.PANEL_DARK, 0.8))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
+	var note2 := UI.label("글자 크기를 바꾸면 현재 화면을 다시 시작해요.", 12, Color(UI.PANEL_DARK, 0.7))
+	note2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note2)
 	box.add_child(UI.spacer(4))
+	var playtest_btn := UI.button("플레이 기록 보기", false)
+	playtest_btn.add_theme_font_size_override("font_size", UI.s(17))
+	playtest_btn.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click")
+		playtest_requested.emit()
+	)
+	box.add_child(playtest_btn)
 	_reset_btn = UI.button("기록 지우기", false)
-	_reset_btn.add_theme_font_size_override("font_size", 17)
+	_reset_btn.add_theme_font_size_override("font_size", UI.s(17))
 	_reset_btn.pressed.connect(_on_reset_pressed)
 	box.add_child(_reset_btn)
 	var close := UI.button("닫기", true)
@@ -74,6 +90,16 @@ func _build() -> void:
 	box.add_child(close)
 
 
+func _cycle_text_scale() -> void:
+	AudioManager.play_sfx("click")
+	var current := int(GameState.setting("text_scale", 0))
+	var next := (current + 1) % 3
+	GameState.set_setting("text_scale", next)
+	UI.text_scale = GameState.text_scale()
+	_refresh_toggles()
+	text_scale_changed.emit()
+
+
 func _toggle(key: String) -> void:
 	AudioManager.play_sfx("click")
 	GameState.set_setting(key, not bool(GameState.setting(key, false)))
@@ -81,6 +107,9 @@ func _toggle(key: String) -> void:
 
 
 func _refresh_toggles() -> void:
+	if _text_btn != null:
+		var labels := ["기본", "크게", "아주 크게"]
+		_text_btn.text = "글자 크기: %s" % labels[clampi(int(GameState.setting("text_scale", 0)), 0, 2)]
 	_set_toggle_text(_music_btn, "음악", bool(GameState.setting("music", true)))
 	_set_toggle_text(_sfx_btn, "효과음", bool(GameState.setting("sfx", true)))
 	_set_toggle_text(_motion_btn, "움직임 줄이기", bool(GameState.setting("reduced_motion", false)))

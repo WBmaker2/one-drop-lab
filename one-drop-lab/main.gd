@@ -10,6 +10,7 @@ const SimpleModalScript = preload("res://scripts/ui/simple_modal.gd")
 const CardAlbumScript = preload("res://scripts/ui/card_album.gd")
 const ConfirmModalScript = preload("res://scripts/ui/confirm_modal.gd")
 const EndingPanelScript = preload("res://scripts/ui/ending_panel.gd")
+const PlaytestPanelScript = preload("res://scripts/ui/playtest_panel.gd")
 
 var screen_host: Control
 var overlay_host: Control
@@ -19,9 +20,11 @@ var rotate_overlay: Control
 var current_screen: Control
 var current_kind := ""
 var current_level := 0
+var current_challenge := false
 var pause_menu: Control
 var settings_panel: Control
 var results_panel: Control
+var playtest_panel: Control
 
 
 func _ready() -> void:
@@ -113,6 +116,8 @@ func _unlock_audio() -> void:
 
 
 func _set_screen(new_screen: Control, kind: String) -> void:
+	if current_kind == "bench" and kind != "bench":
+		Log.event("level_abandon", {"level": str(Levels.get_level(current_level).id)})
 	if current_screen != null and is_instance_valid(current_screen):
 		current_screen.queue_free()
 	current_screen = new_screen
@@ -126,11 +131,13 @@ func _clear_overlays() -> void:
 	pause_menu = null
 	settings_panel = null
 	results_panel = null
+	playtest_panel = null
 	for child in overlay_host.get_children():
 		child.queue_free()
 
 
 func show_title() -> void:
+	UI.text_scale = 1.0
 	_clear_overlays()
 	var title := TitleScreenScript.new()
 	title.start_requested.connect(_on_start_requested)
@@ -142,6 +149,7 @@ func show_title() -> void:
 
 
 func show_hub() -> void:
+	UI.text_scale = GameState.text_scale()
 	_unlock_audio()
 	_clear_overlays()
 	var hub := HubScreenScript.new()
@@ -152,12 +160,19 @@ func show_hub() -> void:
 	_set_screen(hub, "hub")
 
 
-func start_level(index: int, attempt: int = 0) -> void:
+func start_level(index: int, attempt: int = 0, challenge: bool = false) -> void:
+	UI.text_scale = GameState.text_scale()
+	current_challenge = challenge
 	_unlock_audio()
 	_clear_overlays()
 	current_level = clampi(index, 0, Levels.count() - 1)
+	Log.event("level_start", {
+		"level": str(Levels.get_level(current_level).id),
+		"attempt": attempt,
+		"challenge": challenge,
+	})
 	var bench := BenchScreenScript.new()
-	bench.setup(current_level, attempt)
+	bench.setup(current_level, attempt, challenge)
 	bench.level_cleared.connect(_on_level_cleared)
 	bench.exit_requested.connect(show_hub)
 	bench.pause_requested.connect(_on_pause_requested)
@@ -195,9 +210,10 @@ func _on_guest_requested(index: int) -> void:
 
 
 func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfect: bool) -> void:
+	UI.text_scale = GameState.text_scale()
 	GameState.set_result(index, stars, pours)
 	var results := ResultsPanelScript.new()
-	results.setup(index, stars, pours, attempts, perfect)
+	results.setup(index, stars, pours, attempts, perfect, current_challenge)
 	results.next_requested.connect(func() -> void:
 		results.queue_free()
 		results_panel = null
@@ -209,7 +225,7 @@ func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfec
 	results.retry_requested.connect(func() -> void:
 		results.queue_free()
 		results_panel = null
-		start_level(index, 0)
+		start_level(index, 0, current_challenge)
 	)
 	results.hub_requested.connect(func() -> void:
 		results.queue_free()
@@ -222,6 +238,7 @@ func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfec
 
 
 func show_ending() -> void:
+	UI.text_scale = GameState.text_scale()
 	_clear_overlays()
 	var ending := EndingPanelScript.new()
 	ending.hub_requested.connect(func() -> void:
@@ -231,6 +248,10 @@ func show_ending() -> void:
 	ending.title_requested.connect(func() -> void:
 		ending.queue_free()
 		show_title()
+	)
+	ending.challenge_requested.connect(func() -> void:
+		ending.queue_free()
+		start_level(4, 0, true)
 	)
 	overlay_host.add_child(ending)
 	ending.move_to_front()
@@ -284,9 +305,25 @@ func _on_settings_requested() -> void:
 	panel.reset_done.connect(func() -> void:
 		show_title()
 	)
+	panel.playtest_requested.connect(show_playtest)
+	panel.text_scale_changed.connect(_on_text_scale_changed)
 	overlay_host.add_child(panel)
 	panel.move_to_front()
 	settings_panel = panel
+
+
+func _on_text_scale_changed() -> void:
+	var kind := current_kind
+	var level := current_level
+	UI.text_scale = GameState.text_scale()
+	_clear_overlays()
+	get_tree().paused = false
+	if kind == "bench":
+		start_level(level)
+	elif kind == "hub":
+		show_hub()
+	else:
+		show_title()
 
 
 func _on_album_requested() -> void:
@@ -296,6 +333,19 @@ func _on_album_requested() -> void:
 	)
 	overlay_host.add_child(album)
 	album.move_to_front()
+
+
+func show_playtest() -> void:
+	if playtest_panel != null:
+		return
+	var panel := PlaytestPanelScript.new()
+	panel.closed.connect(func() -> void:
+		panel.queue_free()
+		playtest_panel = null
+	)
+	overlay_host.add_child(panel)
+	panel.move_to_front()
+	playtest_panel = panel
 
 
 func _on_credits_requested() -> void:
@@ -314,7 +364,13 @@ func _on_credits_requested() -> void:
 
 
 func _on_update_requested() -> void:
-	var body := "2026-12-13 · 설계 문서 공개\n"
+	var body := "2026-12-14 · v0.2 업데이트\n"
+	body += "• 플레이 기록과 F2 증거 패널을 추가했어요.\n"
+	body += "• 첫 병/잔 안내와 8초 힌트 넛지를 넣었어요.\n"
+	body += "• 마당을 격자형으로 바꿔 슬라임이 손님에게 걸어가요.\n"
+	body += "• 글자 크기 3단계와 도전: 4붓기를 추가했어요.\n"
+	body += "• 한국어 로딩 화면과 새 스플래시를 적용했어요.\n\n"
+	body += "2026-12-13 · 설계 문서 공개\n"
 	body += "• 한 방울 연구소의 세계관과 손님 5명을 설계했어요.\n"
 	body += "• 레벨별 분수 수치와 힌트, 별 규칙을 정리했어요.\n"
 	body += "• PC 웹과 태블릿 조작, 웹 배포 계획을 세웠어요.\n\n"
@@ -330,7 +386,16 @@ func _on_update_requested() -> void:
 	modal.move_to_front()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		Log.event("session_end", {})
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F2:
+		show_playtest()
+		get_viewport().set_input_as_handled()
+		return
 	if not event.is_action_pressed("ui_cancel"):
 		return
 	if settings_panel != null:

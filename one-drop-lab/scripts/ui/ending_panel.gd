@@ -2,6 +2,7 @@ extends Control
 
 signal hub_requested
 signal title_requested
+signal challenge_requested
 
 
 func _ready() -> void:
@@ -82,6 +83,13 @@ func _build() -> void:
 		hub_requested.emit()
 	)
 	buttons.add_child(hub)
+	var challenge := UI.button("도전: 4붓기", false)
+	challenge.custom_minimum_size = Vector2(170, 0)
+	challenge.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click")
+		challenge_requested.emit()
+	)
+	buttons.add_child(challenge)
 	var title_btn := UI.button("타이틀로", false)
 	title_btn.custom_minimum_size = Vector2(150, 0)
 	title_btn.pressed.connect(func() -> void:

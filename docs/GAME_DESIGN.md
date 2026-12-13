@@ -19,6 +19,9 @@
 | [level-plan.md](level-plan.md) | 5개 레벨의 정확한 분수 수치, 연출, 실패·힌트·별 규칙 |
 | [technical-design.md](technical-design.md) | Godot 구조, 분수 연산, 터치, 웹 배포, QA |
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | 구현된 범위, 설계와 다른 점, 테스트 |
+| [IMPLEMENTATION_PLAN_v0.2.md](IMPLEMENTATION_PLAN_v0.2.md) | v0.2 구현 계획과 완료 기준 |
+| [PLAYTEST.md](PLAYTEST.md) | 5인 플레이테스트 스크립트 |
+| [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) | 자가 QA 기록과 5인 테스트 표 |
 | [UPDATELOG.md](UPDATELOG.md) | 변경 기록 |
 
 ---

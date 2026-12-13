@@ -15,11 +15,14 @@ config/description="분수를 붓고 손님을 웃게 하는 작은 연금술 �
 config/tags=PackedStringArray("2d", "education", "puzzle", "math", "korean")
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8")
+boot_splash/bg_color=Color(0.466667, 0.694118, 0.717647, 1)
+boot_splash/image="res://art/boot_splash.png"
 config/icon="res://icon.png"
 
 [autoload]
 
 GameState="*res://scripts/save/game_state.gd"
+Evidence="*res://scripts/evidence.gd"
 AudioManager="*res://scripts/audio/audio_manager.gd"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 

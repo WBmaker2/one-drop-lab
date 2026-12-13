@@ -9,15 +9,17 @@ var stars := 0
 var pours := 0
 var attempts := 0
 var perfect := false
+var challenge := false
 var level: Dictionary = {}
 
 
-func setup(index: int, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool) -> void:
+func setup(index: int, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool, is_challenge: bool = false) -> void:
 	level_index = index
 	stars = star_count
 	pours = pour_count
 	attempts = attempt_count
 	perfect = is_perfect
+	challenge = is_challenge
 	level = Levels.get_level(index)
 
 
@@ -51,7 +53,7 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 
-	var title := UI.label("딱 맞았어요!", 38, UI.INK, true)
+	var title := UI.label("도전 성공!" if challenge else "딱 맞았어요!", 38, UI.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var guest := UI.label("%s의 영약이 완성됐어요." % level.guest, 20, UI.PANEL_DARK, false)

@@ -255,21 +255,22 @@ func _draw() -> void:
 		draw_dashed_line(Vector2(inner.position.x, band_top), Vector2(inner.position.x + inner.size.x, band_top), line_color, 2.0, 6.0)
 		var color_label := str(b.get("label", ""))
 		var label := (color_label + " " if color_label != "" else "") + (b.target as Fraction).to_text()
-		var label_size := 16
+		var label_size := UI.s(16)
 		var tw := UI.bold().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
 		var label_x := inner.position.x + inner.size.x - tw - 6
-		var label_y := band_top + 16
-		draw_rect(Rect2(label_x - 5, label_y - 13, tw + 10, 18), Color(UI.CREAM, 0.86))
+		var label_y := band_top + label_size + 2
+		draw_rect(Rect2(label_x - 5, label_y - label_size, tw + 10, label_size + 6), Color(UI.CREAM, 0.86))
 		draw_string(UI.bold(), Vector2(label_x, label_y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, Color(b.color.darkened(0.35), 0.95))
 
 	# Tick labels are drawn after the liquid so they stay readable.
 	for data in tick_labels:
 		var label_text := str(data.text)
-		var label_size := 16
+		var label_size := UI.s(16)
 		var tw := UI.regular().get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
 		var y: float = float(data.y)
-		draw_rect(Rect2(inner.position.x + 7, y - 9, tw + 12, 18), Color(UI.CREAM, 0.82))
-		draw_string(UI.regular(), Vector2(inner.position.x + 13, y + 4), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, Color(UI.INK, 0.75))
+		var label_h := label_size + 6
+		draw_rect(Rect2(inner.position.x + 7, y - label_h * 0.5, tw + 12, label_h), Color(UI.CREAM, 0.82))
+		draw_string(UI.regular(), Vector2(inner.position.x + 13, y + label_size * 0.35), label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, Color(UI.INK, 0.75))
 
 	# Preview ghost for the selected bottle.
 	if preview_band >= 0 and preview_band < bands.size() and preview_amount > 0.0:

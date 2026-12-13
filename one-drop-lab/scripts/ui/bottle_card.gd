@@ -5,7 +5,9 @@ var bottle: Dictionary = {}
 var bottle_index := 0
 var selected := false
 var empty := false
+var highlighted := false
 var reduced_motion := false
+var _highlight_tween: Tween
 
 var _fraction_label: Label
 var _color_label: Label
@@ -95,6 +97,19 @@ func set_selected(value: bool) -> void:
 	queue_redraw()
 
 
+func set_highlight(value: bool) -> void:
+	highlighted = value
+	if _highlight_tween != null and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	if value and not reduced_motion:
+		_highlight_tween = create_tween().set_loops()
+		_highlight_tween.tween_property(self, "modulate", Color(1.0, 0.96, 0.72), 0.6)
+		_highlight_tween.tween_property(self, "modulate", Color.WHITE, 0.6)
+	else:
+		modulate = Color.WHITE
+	queue_redraw()
+
+
 func _draw() -> void:
 	var card_rect := Rect2(Vector2.ZERO, size)
 	draw_style_box(_selected_style if selected else _card_style, card_rect)
@@ -122,6 +137,8 @@ func _draw() -> void:
 	draw_rect(Rect2(body.position.x + 4, body.position.y + body.size.y - 15, body.size.x - 8, 10), Color(UI.CREAM, 0.9))
 	if selected:
 		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(UI.GOLD_DARK, 0.8), false, 3.0)
+	elif highlighted:
+		draw_rect(Rect2(Vector2(0, 0), size), Color(UI.GOLD_LIGHT, 0.95), false, 3.0)
 	if has_focus():
 		draw_rect(Rect2(Vector2(1, 1), size - Vector2(2, 2)), Color(UI.WHITE, 0.9), false, 3.0)
 	if _hover and not selected:
