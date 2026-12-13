@@ -1,0 +1,349 @@
+extends Control
+
+const TitleScreenScript = preload("res://scripts/screens/title_screen.gd")
+const HubScreenScript = preload("res://scripts/screens/hub_screen.gd")
+const BenchScreenScript = preload("res://scripts/bench/bench_screen.gd")
+const ResultsPanelScript = preload("res://scripts/ui/results_panel.gd")
+const PauseMenuScript = preload("res://scripts/ui/pause_menu.gd")
+const SettingsPanelScript = preload("res://scripts/ui/settings_panel.gd")
+const SimpleModalScript = preload("res://scripts/ui/simple_modal.gd")
+const CardAlbumScript = preload("res://scripts/ui/card_album.gd")
+const ConfirmModalScript = preload("res://scripts/ui/confirm_modal.gd")
+const EndingPanelScript = preload("res://scripts/ui/ending_panel.gd")
+
+var screen_host: Control
+var overlay_host: Control
+var transition: ColorRect
+var rotate_overlay: Control
+
+var current_screen: Control
+var current_kind := ""
+var current_level := 0
+var pause_menu: Control
+var settings_panel: Control
+var results_panel: Control
+
+
+func _ready() -> void:
+	theme = UI.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_base()
+	get_viewport().size_changed.connect(_update_orientation)
+	_update_orientation()
+	show_title()
+
+
+func _build_base() -> void:
+	var bg := TextureRect.new()
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.texture = _gradient(Color("#77B1B7"), Color("#5E969D"))
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+	screen_host = Control.new()
+	screen_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(screen_host)
+
+	overlay_host = Control.new()
+	overlay_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay_host)
+
+	transition = ColorRect.new()
+	transition.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	transition.color = Color(0.05, 0.06, 0.08, 0.0)
+	transition.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(transition)
+
+	rotate_overlay = Control.new()
+	rotate_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rotate_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	rotate_overlay.visible = false
+	add_child(rotate_overlay)
+	var rot_bg := ColorRect.new()
+	rot_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rot_bg.color = UI.TEAL_DARK
+	rotate_overlay.add_child(rot_bg)
+	var rot_center := CenterContainer.new()
+	rot_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rotate_overlay.add_child(rot_center)
+	var rot_box := VBoxContainer.new()
+	rot_box.add_theme_constant_override("separation", 12)
+	rot_center.add_child(rot_box)
+	var icon := UI.label("↻", 72, UI.GOLD, true)
+	icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_box.add_child(icon)
+	var msg := UI.label("가로로 돌려 주세요", 30, UI.CREAM, true)
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_box.add_child(msg)
+	var sub := UI.label("한 방울 연구소는 가로 화면에 맞춰져 있어요.", 18, Color(UI.CREAM, 0.85))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rot_box.add_child(sub)
+
+
+func _update_orientation() -> void:
+	if rotate_overlay == null:
+		return
+	var s := get_viewport().get_visible_rect().size
+	var portrait := s.y > s.x * 1.05
+	rotate_overlay.visible = portrait
+	if portrait:
+		rotate_overlay.move_to_front()
+
+
+func _gradient(top: Color, bottom: Color) -> GradientTexture2D:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([top, bottom])
+	g.offsets = PackedFloat32Array([0.0, 1.0])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill_from = Vector2(0, 0)
+	t.fill_to = Vector2(0, 1)
+	t.width = 64
+	t.height = 64
+	return t
+
+
+func _unlock_audio() -> void:
+	AudioManager.play_music()
+
+
+func _set_screen(new_screen: Control, kind: String) -> void:
+	if current_screen != null and is_instance_valid(current_screen):
+		current_screen.queue_free()
+	current_screen = new_screen
+	current_kind = kind
+	screen_host.add_child(new_screen)
+	new_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _clear_overlays() -> void:
+	get_tree().paused = false
+	pause_menu = null
+	settings_panel = null
+	results_panel = null
+	for child in overlay_host.get_children():
+		child.queue_free()
+
+
+func show_title() -> void:
+	_clear_overlays()
+	var title := TitleScreenScript.new()
+	title.start_requested.connect(_on_start_requested)
+	title.continue_requested.connect(_on_continue_requested)
+	title.settings_requested.connect(_on_settings_requested)
+	title.credits_requested.connect(_on_credits_requested)
+	title.update_requested.connect(_on_update_requested)
+	_set_screen(title, "title")
+
+
+func show_hub() -> void:
+	_unlock_audio()
+	_clear_overlays()
+	var hub := HubScreenScript.new()
+	hub.guest_requested.connect(_on_guest_requested)
+	hub.settings_requested.connect(_on_settings_requested)
+	hub.album_requested.connect(_on_album_requested)
+	hub.title_requested.connect(show_title)
+	_set_screen(hub, "hub")
+
+
+func start_level(index: int, attempt: int = 0) -> void:
+	_unlock_audio()
+	_clear_overlays()
+	current_level = clampi(index, 0, Levels.count() - 1)
+	var bench := BenchScreenScript.new()
+	bench.setup(current_level, attempt)
+	bench.level_cleared.connect(_on_level_cleared)
+	bench.exit_requested.connect(show_hub)
+	bench.pause_requested.connect(_on_pause_requested)
+	_set_screen(bench, "bench")
+
+
+func _on_start_requested() -> void:
+	_unlock_audio()
+	if GameState.has_save():
+		var confirm := ConfirmModalScript.new()
+		confirm.setup("새로 시작할까요?", "저장된 별과 손님 카드가 지워져요.\n설정은 그대로 남아요.", "새로 시작")
+		confirm.confirmed.connect(func() -> void:
+			GameState.reset_progress()
+			show_hub()
+		)
+		confirm.cancelled.connect(func() -> void:
+			confirm.queue_free()
+		)
+		overlay_host.add_child(confirm)
+		confirm.move_to_front()
+	else:
+		GameState.reset_progress()
+		show_hub()
+
+
+func _on_continue_requested() -> void:
+	_unlock_audio()
+	show_hub()
+
+
+func _on_guest_requested(index: int) -> void:
+	if not GameState.is_unlocked(index):
+		return
+	start_level(index, 0)
+
+
+func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfect: bool) -> void:
+	GameState.set_result(index, stars, pours)
+	var results := ResultsPanelScript.new()
+	results.setup(index, stars, pours, attempts, perfect)
+	results.next_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		if index >= Levels.count() - 1:
+			show_ending()
+		else:
+			start_level(index + 1, 0)
+	)
+	results.retry_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		start_level(index, 0)
+	)
+	results.hub_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		show_hub()
+	)
+	overlay_host.add_child(results)
+	results.move_to_front()
+	results_panel = results
+
+
+func show_ending() -> void:
+	_clear_overlays()
+	var ending := EndingPanelScript.new()
+	ending.hub_requested.connect(func() -> void:
+		ending.queue_free()
+		show_hub()
+	)
+	ending.title_requested.connect(func() -> void:
+		ending.queue_free()
+		show_title()
+	)
+	overlay_host.add_child(ending)
+	ending.move_to_front()
+
+
+func _on_pause_requested() -> void:
+	if current_kind != "bench" or pause_menu != null:
+		return
+	get_tree().paused = true
+	var menu := PauseMenuScript.new()
+	menu.resume_requested.connect(func() -> void:
+		menu.queue_free()
+		pause_menu = null
+		get_tree().paused = false
+	)
+	menu.restart_requested.connect(func() -> void:
+		menu.queue_free()
+		pause_menu = null
+		get_tree().paused = false
+		if current_screen != null and current_screen.has_method("restart"):
+			current_screen.restart()
+	)
+	menu.hub_requested.connect(func() -> void:
+		menu.queue_free()
+		pause_menu = null
+		get_tree().paused = false
+		show_hub()
+	)
+	menu.settings_requested.connect(func() -> void:
+		_on_settings_requested()
+	)
+	menu.title_requested.connect(func() -> void:
+		menu.queue_free()
+		pause_menu = null
+		get_tree().paused = false
+		show_title()
+	)
+	overlay_host.add_child(menu)
+	menu.move_to_front()
+	pause_menu = menu
+
+
+func _on_settings_requested() -> void:
+	if settings_panel != null:
+		return
+	var panel := SettingsPanelScript.new()
+	panel.closed.connect(func() -> void:
+		panel.queue_free()
+		settings_panel = null
+	)
+	panel.reset_done.connect(func() -> void:
+		show_title()
+	)
+	overlay_host.add_child(panel)
+	panel.move_to_front()
+	settings_panel = panel
+
+
+func _on_album_requested() -> void:
+	var album := CardAlbumScript.new()
+	album.closed.connect(func() -> void:
+		album.queue_free()
+	)
+	overlay_host.add_child(album)
+	album.move_to_front()
+
+
+func _on_credits_requested() -> void:
+	var body := "기획과 개발: 한 방울 연구소 팀\n\n"
+	body += "에셋: Godot RPG Demo (MIT)\n"
+	body += "폰트: Pretendard (SIL OFL 1.1)\n"
+	body += "음악과 효과음: 직접 만든 CC0 톤\n"
+	body += "엔진: Godot 4.8\n\n"
+	body += "이 게임은 분수를 붓고 계량하는 퍼즐입니다.\n"
+	body += "학습 효과를 보장하지는 않아요. 즐겁게 플레이해 주세요!"
+	var modal := SimpleModalScript.new()
+	modal.setup("만든 사람", body, 620, 440)
+	modal.closed.connect(func() -> void: modal.queue_free())
+	overlay_host.add_child(modal)
+	modal.move_to_front()
+
+
+func _on_update_requested() -> void:
+	var body := "2026-12-13 · 설계 문서 공개\n"
+	body += "• 한 방울 연구소의 세계관과 손님 5명을 설계했어요.\n"
+	body += "• 레벨별 분수 수치와 힌트, 별 규칙을 정리했어요.\n"
+	body += "• PC 웹과 태블릿 조작, 웹 배포 계획을 세웠어요.\n\n"
+	body += "2026-12-13 · 첫 플레이 버전\n"
+	body += "• 제목 화면과 연구소 마당을 만들었어요.\n"
+	body += "• 5명의 손님과 조제대 퍼즐을 넣었어요.\n"
+	body += "• 붓기, 넘침, 모자람, 힌트, 별, 저장을 구현했어요.\n"
+	body += "• GitHub Pages 배포를 준비했어요.\n"
+	var modal := SimpleModalScript.new()
+	modal.setup("업데이트 내역", body, 760, 540)
+	modal.closed.connect(func() -> void: modal.queue_free())
+	overlay_host.add_child(modal)
+	modal.move_to_front()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"):
+		return
+	if settings_panel != null:
+		settings_panel.queue_free()
+		settings_panel = null
+		get_viewport().set_input_as_handled()
+		return
+	if pause_menu != null:
+		pause_menu.queue_free()
+		pause_menu = null
+		get_tree().paused = false
+		get_viewport().set_input_as_handled()
+		return
+	if current_kind == "bench" and results_panel == null:
+		_on_pause_requested()
+		get_viewport().set_input_as_handled()
