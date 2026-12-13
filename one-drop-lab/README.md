@@ -46,15 +46,20 @@ GODOT="/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot"
 
 Godot 에디터에서 `project.godot`을 열고 F5를 눌러도 됩니다.
 
-## 웹 빌드
+## 웹 빌드와 배포
 
 ```bash
-GODOT="/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot"
-"$GODOT" --headless --path one-drop-lab --export-release "Web" "build/web/index.html"
+./one-drop-lab/tools/build_web.sh
 python3 -m http.server 8080 --directory one-drop-lab/build/web
 ```
 
-`http://localhost:8080`에서 확인합니다. GitHub Pages에는 `build/web`의 내용을 올립니다.
+`http://localhost:8080`에서 확인합니다. GitHub Pages 배포는 다음 스크립트를 사용합니다.
+
+```bash
+./one-drop-lab/tools/deploy_pages.sh
+```
+
+`GODOT` 환경 변수로 Godot 실행 파일 경로를 바꿀 수 있습니다.
 
 ## 테스트
 
