@@ -18,6 +18,7 @@
   - 5인 플레이테스트는 실제 참가자가 필요해 아직 하지 않았습니다. 자가 QA만 기록했습니다.
   - 구현 계획: `docs/IMPLEMENTATION_PLAN_v0.3.md`
   - 웹 빌드를 GitHub Pages에 갱신했습니다: https://wbmaker2.github.io/one-drop-lab/
+  - 2장 확장 초안을 추가했습니다: `docs/CHAPTER2_PLAN.md` (전이 3 + 도전 2, 1장 플레이테스트 후 구현)
 
 - **v0.2 업데이트: 플레이테스트 준비와 격자 마당**
   - 플레이 기록(Evidence)과 `F2` 기록 패널을 추가했습니다. 모든 기록은 기기에만 저장됩니다.

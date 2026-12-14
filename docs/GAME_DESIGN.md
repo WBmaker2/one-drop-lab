@@ -21,6 +21,7 @@
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | 구현된 범위, 설계와 다른 점, 테스트 |
 | [IMPLEMENTATION_PLAN_v0.2.md](IMPLEMENTATION_PLAN_v0.2.md) | v0.2 구현 계획과 완료 기준 |
 | [IMPLEMENTATION_PLAN_v0.3.md](IMPLEMENTATION_PLAN_v0.3.md) | v0.3 구현 계획: 증거 도구·마당 대화·7/12 도전·웹 로딩 |
+| [CHAPTER2_PLAN.md](CHAPTER2_PLAN.md) | 2장 확장 초안: 전이 3 + 도전 2 (구현 전, 플레이테스트 후 결정) |
 | [PLAYTEST.md](PLAYTEST.md) | 5인 플레이테스트 스크립트 |
 | [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) | 자가 QA 기록과 5인 테스트 표 |
 | [UPDATELOG.md](UPDATELOG.md) | 변경 기록 |
