@@ -248,7 +248,7 @@ GODOT="/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot"
 - [x] C. 전이 보너스 레벨 7/12
 - [x] D. 웹 로딩 측정과 최적화
 - [x] E. QA와 문서
-- [ ] 웹 배포 및 URL 확인
+- [x] 웹 배포 및 URL 확인 (https://wbmaker2.github.io/one-drop-lab/)
 
 ### 결과 요약 (2026-12-14)
 
