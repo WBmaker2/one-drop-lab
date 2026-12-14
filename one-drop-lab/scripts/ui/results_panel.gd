@@ -124,6 +124,10 @@ func _build() -> void:
 		next_requested.emit()
 	)
 	buttons.add_child(next_btn)
+	if not bool(GameState.setting("reduced_motion", false)):
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(next_btn, "modulate", Color(1.0, 0.96, 0.78), 0.8).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(next_btn, "modulate", Color.WHITE, 0.8).set_trans(Tween.TRANS_SINE)
 	var retry_btn := UI.button("다시 하기", false)
 	retry_btn.custom_minimum_size = Vector2(140, 0)
 	retry_btn.pressed.connect(func() -> void:

@@ -139,9 +139,12 @@ func _build() -> void:
 	right.add_child(caption)
 
 	if not bool(GameState.setting("reduced_motion", false)):
+		var target := _start_button
+		if not _continue_button.disabled:
+			target = _continue_button
 		var pulse := create_tween().set_loops()
-		pulse.tween_property(_start_button, "modulate", Color(1.0, 0.96, 0.78), 0.8).set_trans(Tween.TRANS_SINE)
-		pulse.tween_property(_start_button, "modulate", Color.WHITE, 0.8).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(target, "modulate", Color(1.0, 0.96, 0.78), 0.8).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(target, "modulate", Color.WHITE, 0.8).set_trans(Tween.TRANS_SINE)
 
 
 func _bubble_style(color: Color) -> StyleBoxFlat:
