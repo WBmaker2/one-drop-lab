@@ -16,6 +16,9 @@ const GUEST_COLORS := {
 	"noeul": "#B79CED",
 	"byeori": "#F2B05E",
 	"iseul": "#A8D8EA",
+	"yeoul": "#7ED9C3",
+	"gochi": "#C3B1E1",
+	"dalrae": "#A8E6CF",
 }
 
 
@@ -28,12 +31,14 @@ static func _b(amount: Array, color_id: String = MOON, color: String = COLOR_MOO
 	}
 
 
-static func _band(target: Array, color_id: String = MOON, color: String = COLOR_MOON, label: String = "") -> Dictionary:
+static func _band(target: Array, color_id: String = MOON, color: String = COLOR_MOON, label: String = "", target_text: String = "", equivalent_text: String = "") -> Dictionary:
 	return {
 		"target": Fraction.make(int(target[0]), int(target[1])),
 		"color_id": color_id,
 		"color": Color(color),
 		"label": label,
+		"target_text": target_text,
+		"equivalent_text": equivalent_text,
 	}
 
 
@@ -174,6 +179,7 @@ static func bonus_all() -> Array:
 			"id": "bonus_7_12",
 			"guest": "이슬",
 			"title": "도전: 이슬의 7/12",
+			"short_title": "도전: 7/12",
 			"guest_color": Color(GUEST_COLORS["iseul"]),
 			"hue_shift": -0.08,
 			"request": "7/12컵이 필요해요. 1/3과 1/4, 어떤 병을 고를까요?",
@@ -211,3 +217,222 @@ static func get_level(index: int) -> Dictionary:
 
 static func count() -> int:
 	return all().size()
+
+
+# --- Chapter 2: festival aftermath -----------------------------------------
+
+
+static func chapter2_all() -> Array:
+	return [
+		{
+			"id": "level_06",
+			"chapter": 2,
+			"guest": "여울",
+			"title": "여울의 6/8컵",
+			"guest_color": Color(GUEST_COLORS["yeoul"]),
+			"hue_shift": -0.38,
+			"request": "6/8컵이에요. 3/4컵과 같은 양이에요.",
+			"greeting": "축제가 끝나고 남은 재료로 6/8컵을 만들어 줄래요?",
+			"concept": "약분 · 6/8 = 3/4",
+			"cups": [
+				_cup([_band([3, 4], MOON, COLOR_MOON, "", "6/8", "= 3/4")], "6/8컵", [1, 1], 8),
+			],
+			"bottles": [
+				_b([1, 2]), _b([1, 4]), _b([1, 8]),
+				_b([1, 8]), _b([3, 8]), _b([1, 3]),
+			],
+			"pour_limit": 3,
+			"optimal": 2,
+			"success": "6/8은 3/4이었네요. 여울이 잔잔하게 웃어요.",
+			"hints": [
+				"6/8은 3/4과 같은 양이에요.",
+				"1/2은 4/8, 1/4은 2/8이에요.",
+				"4/8 + 2/8 = 6/8이에요.",
+			],
+		},
+		{
+			"id": "level_07",
+			"chapter": 2,
+			"guest": "고치",
+			"title": "고치의 0.6컵",
+			"guest_color": Color(GUEST_COLORS["gochi"]),
+			"hue_shift": 0.10,
+			"request": "0.6컵이에요. 분수로는 3/5컵이에요.",
+			"greeting": "축제 뒤 정리에 쓸 영약이 0.6컵 필요해요.",
+			"concept": "분수와 소수 · 0.6 = 3/5",
+			"cups": [
+				_cup([_band([3, 5], MOON, COLOR_MOON, "", "0.6", "= 3/5")], "0.6컵", [1, 1], 10),
+			],
+			"bottles": [
+				_b([1, 2]), _b([1, 10]), _b([1, 5]),
+				_b([1, 5]), _b([1, 5]), _b([1, 4]), _b([1, 3]),
+			],
+			"pour_limit": 3,
+			"optimal": 2,
+			"success": "0.6은 3/5이었네요. 고치가 병을 가지런히 놓았어요.",
+			"hints": [
+				"0.6은 6/10, 즉 3/5이에요.",
+				"1/2은 5/10이에요.",
+				"5/10 + 1/10 = 6/10이에요.",
+			],
+		},
+		{
+			"id": "level_08",
+			"chapter": 2,
+			"guest": "달래",
+			"title": "달래의 두 잔, 한 컵",
+			"guest_color": Color(GUEST_COLORS["dalrae"]),
+			"hue_shift": 0.28,
+			"request": "5/8컵과 3/8컵이에요. 두 잔을 합치면 꼭 1컵이어야 해요.",
+			"greeting": "축제 마지막 정리예요. 두 잔을 합쳐 1컵을 맞춰 주세요.",
+			"concept": "복합 배분 · 5/8 + 3/8 = 1",
+			"cups": [
+				_cup([_band([5, 8])], "5/8컵", [1, 1], 8),
+				_cup([_band([3, 8])], "3/8컵", [1, 1], 8),
+			],
+			"bottles": [
+				_b([1, 2]), _b([1, 4]), _b([1, 8]),
+				_b([1, 4]), _b([1, 8]), _b([1, 3]), _b([1, 6]),
+			],
+			"pour_limit": 5,
+			"optimal": 4,
+			"total_target": Fraction.make(1, 1),
+			"success": "5/8 + 3/8 = 1! 달래가 빈 병을 정리했어요.",
+			"hints": [
+				"두 잔을 합치면 1컵이에요.",
+				"5/8은 1/2 + 1/8로 채울 수 있어요.",
+				"3/8은 1/4 + 1/8이에요.",
+			],
+		},
+	]
+
+
+static func chapter_levels(chapter: int) -> Array:
+	if chapter == 2:
+		return chapter2_all()
+	return all()
+
+
+static func chapter_count(chapter: int) -> int:
+	return chapter_levels(chapter).size()
+
+
+static func get_chapter_level(chapter: int, index: int) -> Dictionary:
+	var levels := chapter_levels(chapter)
+	index = clampi(index, 0, levels.size() - 1)
+	return levels[index]
+
+
+static func chapter_max_stars(chapter: int) -> int:
+	return chapter_count(chapter) * 3
+
+
+static func bonus_keys(chapter: int) -> Array:
+	if chapter == 1:
+		return ["four_pours", "bonus_7_12"]
+	if chapter == 2:
+		return ["challenge_decimal_two_pours", "challenge_one_cup_three_pours"]
+	return []
+
+
+static func challenge_keys(chapter: int) -> Array:
+	if chapter == 1:
+		return ["four_pours"]
+	if chapter == 2:
+		return ["challenge_decimal_two_pours", "challenge_one_cup_three_pours"]
+	return []
+
+
+static func challenge_chapter(key: String) -> int:
+	if key == "four_pours":
+		return 1
+	if key == "challenge_decimal_two_pours" or key == "challenge_one_cup_three_pours":
+		return 2
+	return 1
+
+
+static func challenge_level(key: String) -> Dictionary:
+	if key == "four_pours":
+		var level := get_level(4).duplicate(true)
+		level["id"] = key
+		level["title"] = "도전: 축제의 세 잔"
+		level["short_title"] = "도전: 4붓기"
+		level["pour_limit"] = int(level.optimal)
+		level["challenge_key"] = key
+		level["challenge_chapter"] = 1
+		level["hints"] = ["도전 모드예요. 4번 안에 세 잔을 모두 맞춰 보세요."]
+		return level
+	if key == "challenge_decimal_two_pours":
+		var level := get_chapter_level(2, 1).duplicate(true)
+		level["id"] = key
+		level["title"] = "도전: 0.6 두 붓기"
+		level["short_title"] = "도전: 0.6 두 붓기"
+		level["concept"] = "도전 · 0.6 = 3/5"
+		level["pour_limit"] = 2
+		level["challenge_key"] = key
+		level["challenge_chapter"] = 2
+		level["hints"] = ["도전 모드예요. 0.6컵을 두 번에 맞춰 보세요."]
+		return level
+	if key == "challenge_one_cup_three_pours":
+		return {
+			"id": key,
+			"chapter": 2,
+			"challenge_key": key,
+			"challenge_chapter": 2,
+			"guest": "별이",
+			"title": "도전: 세 번의 한 잔",
+			"short_title": "도전: 세 번의 한 잔",
+			"guest_color": Color(GUEST_COLORS["byeori"]),
+			"hue_shift": -0.47,
+			"request": "1컵을 딱 세 번에 나눠 담아 주세요.",
+			"greeting": "축제의 마지막 한 잔이에요. 세 번 안에 맞춰 볼까요?",
+			"concept": "보수·배분 · 1컵을 세 번에",
+			"cups": [_cup([_band([1, 1])], "1컵", [1, 1], 12)],
+			"bottles": [
+				_b([1, 2]), _b([1, 3]), _b([1, 6]),
+				_b([1, 4]), _b([1, 4]), _b([1, 12]),
+			],
+			"pour_limit": 3,
+			"optimal": 3,
+			"success": "세 번 만에 1컵! 별이가 박수를 쳐요.",
+			"hints": [
+				"1컵을 세 번에 나눠 담아요.",
+				"1/2 + 1/3 + 1/6 = 1이에요.",
+				"1/2 + 1/4 + 1/4도 1컵이에요.",
+			],
+		}
+	return {}
+
+
+static func level_for_id(id: String) -> Dictionary:
+	for level in all():
+		if str(level.id) == id:
+			return level
+	for level in chapter2_all():
+		if str(level.id) == id:
+			return level
+	for level in bonus_all():
+		if str(level.id) == id:
+			return level
+	for key in ["four_pours", "challenge_decimal_two_pours", "challenge_one_cup_three_pours"]:
+		var level := challenge_level(key)
+		if not level.is_empty() and str(level.id) == id:
+			return level
+	return {}
+
+
+static func meta_for_id(id: String) -> Dictionary:
+	for level in all():
+		if str(level.id) == id:
+			return {"guest": str(level.guest), "bonus": false, "chapter": 1}
+	for level in chapter2_all():
+		if str(level.id) == id:
+			return {"guest": str(level.guest), "bonus": false, "chapter": 2}
+	for level in bonus_all():
+		if str(level.id) == id:
+			return {"guest": str(level.guest), "bonus": true, "chapter": 1}
+	for key in ["four_pours", "challenge_decimal_two_pours", "challenge_one_cup_three_pours"]:
+		var level := challenge_level(key)
+		if not level.is_empty() and str(level.id) == id:
+			return {"guest": str(level.guest), "bonus": true, "chapter": int(level.get("challenge_chapter", 1))}
+	return {"guest": id, "bonus": false, "chapter": 0}

@@ -74,6 +74,8 @@ func setup(cup_data: Dictionary, index: int) -> void:
 			"color": band.get("color", UI.GOLD),
 			"color_id": band.get("color_id", Levels.MOON),
 			"label": str(band.get("label", "")),
+			"target_text": str(band.get("target_text", "")),
+			"equivalent_text": str(band.get("equivalent_text", "")),
 		}
 		bands.append(b)
 		display.append(0.0)
@@ -254,7 +256,13 @@ func _draw() -> void:
 		var line_color := Color(b.color.lightened(0.25), 0.95)
 		draw_dashed_line(Vector2(inner.position.x, band_top), Vector2(inner.position.x + inner.size.x, band_top), line_color, 2.0, 6.0)
 		var color_label := str(b.get("label", ""))
-		var label := (color_label + " " if color_label != "" else "") + (b.target as Fraction).to_text()
+		var target_text := str(b.get("target_text", ""))
+		if target_text == "":
+			target_text = (b.target as Fraction).to_text()
+		var equivalent := str(b.get("equivalent_text", ""))
+		var label := (color_label + " " if color_label != "" else "") + target_text
+		if equivalent != "":
+			label += " " + equivalent
 		var label_size := UI.s(16)
 		var tw := UI.bold().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
 		var label_x := inner.position.x + inner.size.x - tw - 6

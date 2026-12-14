@@ -104,7 +104,7 @@ func _build() -> void:
 		update_requested.emit()
 	)
 	left.add_child(update_btn)
-	var version := UI.label("v0.3 · 교육용 프로토타입", 14, Color(UI.PANEL_DARK, 0.75))
+	var version := UI.label("v0.4 · 교육용 프로토타입", 14, Color(UI.PANEL_DARK, 0.75))
 	left.add_child(version)
 
 	# Right side: the apprentice slime.

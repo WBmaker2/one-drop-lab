@@ -4,6 +4,7 @@ signal next_requested
 signal retry_requested
 signal hub_requested
 
+var chapter := 1
 var level_index := 0
 var stars := 0
 var pours := 0
@@ -12,22 +13,31 @@ var perfect := false
 var challenge := false
 var is_bonus := false
 var bonus_key := ""
+var challenge_key := ""
 var level: Dictionary = {}
 
 
 func setup(index: int, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool, is_challenge: bool = false) -> void:
+	setup_chapter(1, index, star_count, pour_count, attempt_count, is_perfect)
+	challenge = is_challenge
+
+
+func setup_chapter(value: int, index: int, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool) -> void:
+	chapter = value
 	level_index = index
 	stars = star_count
 	pours = pour_count
 	attempts = attempt_count
 	perfect = is_perfect
-	challenge = is_challenge
+	challenge = false
 	is_bonus = false
 	bonus_key = ""
-	level = Levels.get_level(index)
+	challenge_key = ""
+	level = Levels.get_chapter_level(value, index)
 
 
 func setup_bonus(key: String, level_data: Dictionary, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool) -> void:
+	chapter = 1
 	level_index = -1
 	stars = star_count
 	pours = pour_count
@@ -36,6 +46,21 @@ func setup_bonus(key: String, level_data: Dictionary, star_count: int, pour_coun
 	challenge = true
 	is_bonus = true
 	bonus_key = key
+	challenge_key = ""
+	level = level_data
+
+
+func setup_challenge(key: String, chapter_value: int, level_data: Dictionary, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool) -> void:
+	chapter = chapter_value
+	level_index = -1
+	stars = star_count
+	pours = pour_count
+	attempts = attempt_count
+	perfect = is_perfect
+	challenge = true
+	is_bonus = false
+	bonus_key = ""
+	challenge_key = key
 	level = level_data
 
 
@@ -116,7 +141,11 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 10)
 	box.add_child(buttons)
-	var next_label := "축제로" if (is_bonus or level_index >= Levels.count() - 1) else "다음 손님"
+	var next_label := "다음 손님"
+	if is_bonus or (not challenge and level_index >= Levels.chapter_count(chapter) - 1):
+		next_label = "2장 엔딩" if chapter == 2 else "축제로"
+	elif challenge:
+		next_label = "2장 엔딩" if chapter == 2 else "축제로"
 	var next_btn := UI.button(next_label, true)
 	next_btn.custom_minimum_size = Vector2(170, 0)
 	next_btn.pressed.connect(func() -> void:
@@ -143,10 +172,16 @@ func _build() -> void:
 	)
 	buttons.add_child(hub_btn)
 
-	if not is_bonus and level_index >= Levels.count() - 1:
-		var total := GameState.total_stars()
-		var ending := "별 %d / %d" % [total, Levels.count() * 3]
-		if total >= Levels.count() * 3:
+	if not is_bonus and not challenge and level_index >= Levels.chapter_count(chapter) - 1:
+		var total := GameState.chapter_stars(chapter)
+		var max_stars := Levels.chapter_max_stars(chapter)
+		if chapter == 2:
+			total = GameState.chapter_total_stars(2)
+			max_stars += Levels.bonus_keys(2).size() * 3
+		var ending := "별 %d / %d" % [total, max_stars]
+		if chapter == 2:
+			ending = "2장 별 %d / %d" % [total, max_stars]
+		if total >= max_stars:
 			ending += " · 한 방울 명인!"
 		else:
 			ending += " · 별을 모두 모아 볼까요?"

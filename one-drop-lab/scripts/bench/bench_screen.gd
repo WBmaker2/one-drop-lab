@@ -2,14 +2,17 @@ extends Control
 
 signal level_cleared(index: int, stars: int, pours: int, attempts: int, perfect: bool)
 signal bonus_cleared(key: String, stars: int, pours: int, attempts: int, perfect: bool)
+signal challenge_cleared(key: String, stars: int, pours: int, attempts: int, perfect: bool)
 signal exit_requested
 signal pause_requested
 
+var chapter := 1
 var level_index := 0
 var attempt_index := 0
 var level: Dictionary = {}
 var is_bonus := false
 var bonus_key := ""
+var challenge_key := ""
 var relaxed_pour := false
 var cups_data: Array = []
 var bottles_data: Array = []
@@ -50,23 +53,50 @@ var _fail_title: Label
 var _fail_cause: Label
 var _bottles_box: HBoxContainer
 var _cups_box: HBoxContainer
+var _total_label: Label
 
 
 func setup(index: int, attempt: int = 0, is_challenge: bool = false) -> void:
+	chapter = 1
 	level_index = index
 	attempt_index = attempt
 	challenge = is_challenge
 	is_bonus = false
 	bonus_key = ""
+	challenge_key = ""
+	reduced_motion = bool(GameState.setting("reduced_motion", false))
+
+
+func setup_chapter(value: int, index: int, attempt: int = 0) -> void:
+	chapter = value
+	level_index = index
+	attempt_index = attempt
+	challenge = false
+	is_bonus = false
+	bonus_key = ""
+	challenge_key = ""
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
 
 
 func setup_bonus(key: String, attempt: int = 0) -> void:
+	chapter = 1
 	level_index = -1
 	attempt_index = attempt
 	challenge = false
 	is_bonus = true
 	bonus_key = key
+	challenge_key = ""
+	reduced_motion = bool(GameState.setting("reduced_motion", false))
+
+
+func setup_challenge(key: String, attempt: int = 0) -> void:
+	chapter = Levels.challenge_chapter(key)
+	level_index = -1
+	attempt_index = attempt
+	challenge = true
+	is_bonus = false
+	bonus_key = ""
+	challenge_key = key
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
 
 
@@ -78,9 +108,15 @@ func _ready() -> void:
 		if level.is_empty():
 			push_error("Unknown bonus level: %s" % bonus_key)
 			return
+	elif not challenge_key.is_empty():
+		level = Levels.challenge_level(challenge_key)
+		if level.is_empty():
+			push_error("Unknown challenge: %s" % challenge_key)
+			return
 	else:
-		level = Levels.get_level(level_index)
+		level = Levels.get_chapter_level(chapter, level_index)
 		if challenge:
+			# Legacy challenge setup; new challenges use setup_challenge().
 			level.pour_limit = int(level.optimal)
 			level.title = "도전: " + str(level.title)
 			level.hints = ["도전 모드예요. 4번 안에 세 잔을 모두 맞춰 보세요."]
@@ -90,16 +126,19 @@ func _ready() -> void:
 	cups_data = level.cups
 	bottles_data = level.bottles
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
-	if not is_bonus:
-		GameState.mark_seen(level_index)
+	if not is_bonus and not challenge:
+		GameState.mark_seen_chapter(chapter, level_index)
 	_level_started_ms = Time.get_ticks_msec()
 	Log.event("level_ready", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"optimal": int(level.optimal),
 		"limit": int(level.pour_limit),
 		"challenge": challenge,
+		"challenge_key": challenge_key,
 		"bonus": is_bonus,
+		"bonus_key": bonus_key,
 		"relaxed": relaxed_pour,
 		"cups": cups_data.size(),
 		"bottles": bottles_data.size(),
@@ -121,7 +160,7 @@ func _ready() -> void:
 
 
 func _start_tutorial_if_needed() -> void:
-	if is_bonus or level_index != 0 or GameState.tutorial_done():
+	if is_bonus or challenge or level_index != 0 or GameState.tutorial_done():
 		return
 	_tutorial_active = true
 	_tutorial_stage = 0
@@ -296,6 +335,11 @@ func _build() -> void:
 	_hint_button.custom_minimum_size = Vector2(110, 56)
 	_hint_button.pressed.connect(_on_hint_pressed)
 	hud.add_child(_hint_button)
+	_total_label = UI.label("", 16, UI.CREAM, true)
+	_total_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_total_label.custom_minimum_size = Vector2(230, 0)
+	_total_label.visible = false
+	hud.add_child(_total_label)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hud.add_child(spacer)
@@ -469,6 +513,7 @@ func _on_bottle_pressed(index: int) -> void:
 		var elapsed := float(Time.get_ticks_msec() - _level_started_ms) / 1000.0
 		Log.event("first_decision", {
 			"level": str(level.id),
+			"chapter": chapter,
 			"attempt": attempt_index,
 			"bottle": (bottles_data[selected_bottle].amount as Fraction).to_text(),
 			"seconds": snappedf(elapsed, 0.01),
@@ -544,12 +589,14 @@ func _pour() -> void:
 		var elapsed := float(Time.get_ticks_msec() - _level_started_ms) / 1000.0
 		Log.event("first_pour", {
 			"level": str(level.id),
+			"chapter": chapter,
 			"attempt": attempt_index,
 			"bottle": added.to_text(),
 			"seconds": snappedf(elapsed, 0.01),
 		})
 	Log.event("pour", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"cup": selected_cup,
 		"bottle": added.to_text(),
@@ -574,6 +621,7 @@ func _pour() -> void:
 		return
 	cup.bands[band_index].current = new_amount
 	cup.set_currents_from_bands()
+	_update_hud()
 	cup.clear_preview()
 	if new_amount.compare(bands_target(cup, band_index)) > 0:
 		var excess := new_amount.sub(bands_target(cup, band_index))
@@ -618,15 +666,34 @@ func _success() -> void:
 	var perfect := attempt_index == 0 and pours_used == int(level.optimal) and not hint_used
 	Log.event("level_clear", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"stars": stars,
 		"pours": pours_used,
 		"optimal": int(level.optimal),
 		"perfect": perfect,
 		"hint_used": hint_used,
+		"challenge": challenge,
+		"challenge_key": challenge_key,
 		"bonus": is_bonus,
+		"bonus_key": bonus_key,
 	})
-	if is_bonus:
+	if not challenge_key.is_empty():
+		Log.event("challenge_clear", {
+			"level": str(level.id),
+			"chapter": chapter,
+			"challenge_key": challenge_key,
+			"pours": pours_used,
+			"stars": stars,
+		})
+		Log.event("transfer_success", {
+			"level": str(level.id),
+			"chapter": chapter,
+			"challenge": true,
+			"pours": pours_used,
+			"stars": stars,
+		})
+	elif is_bonus:
 		Log.event("bonus_clear", {
 			"level": str(level.id),
 			"bonus_key": bonus_key,
@@ -639,9 +706,16 @@ func _success() -> void:
 			"pours": pours_used,
 			"stars": stars,
 		})
-	elif level_index == Levels.count() - 1 and attempt_index == 0:
+	elif chapter == 1 and level_index == Levels.count() - 1 and attempt_index == 0:
 		Log.event("transfer_success", {
 			"level": str(level.id),
+			"pours": pours_used,
+			"stars": stars,
+		})
+	elif chapter == 2 and level_index == Levels.chapter_count(2) - 1 and attempt_index == 0:
+		Log.event("transfer_success", {
+			"level": str(level.id),
+			"chapter": 2,
 			"pours": pours_used,
 			"stars": stars,
 		})
@@ -649,7 +723,9 @@ func _success() -> void:
 	await get_tree().create_timer(0.8 if not reduced_motion else 0.2).timeout
 	if gen != _generation:
 		return
-	if is_bonus:
+	if not challenge_key.is_empty():
+		challenge_cleared.emit(challenge_key, stars, pours_used, attempt_index, perfect)
+	elif is_bonus:
 		bonus_cleared.emit(bonus_key, stars, pours_used, attempt_index, perfect)
 	else:
 		level_cleared.emit(level_index, stars, pours_used, attempt_index, perfect)
@@ -677,13 +753,16 @@ func _fail_overflow(cup: BeakerView, band_index: int, excess: Fraction) -> void:
 	var cause := "%s%s만큼 넘쳤어요. 목표는 %s예요." % [prefix, excess.to_text(), (band.target as Fraction).to_text()]
 	Log.event("level_fail", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"reason": "overflow",
 		"excess": excess.to_text(),
 		"cup": cup.cup_index,
 		"band": label,
 		"pours": pours_used,
+		"challenge_key": challenge_key,
 		"bonus": is_bonus,
+		"bonus_key": bonus_key,
 	})
 	_show_fail(title, cause)
 	_update_interactive()
@@ -706,11 +785,14 @@ func _fail_shortfall() -> void:
 				parts.append("%s%s만큼 모자라요" % [prefix, gap.to_text()])
 	Log.event("level_fail", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"reason": "shortfall",
 		"gaps": parts,
 		"pours": pours_used,
+		"challenge_key": challenge_key,
 		"bonus": is_bonus,
+		"bonus_key": bonus_key,
 	})
 	_show_fail("조금 모자라요", " · ".join(parts))
 	_update_interactive()
@@ -743,12 +825,13 @@ func _on_hint_pressed() -> void:
 	if hints.is_empty():
 		return
 	var text := str(hints[clampi(hint_level, 0, hints.size() - 1)])
-	if hint_level == 0 and pours_used == 0:
+	if not challenge and not is_bonus and hint_level == 0 and pours_used == 0:
 		text = "병을 하나 골라 붓고, 남은 양을 확인해 보세요."
 	hint_level += 1
 	hint_used = true
 	Log.event("hint", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"depth": hint_level,
 		"text": text,
@@ -832,6 +915,23 @@ func _update_hud() -> void:
 	if relaxed_pour:
 		text += "\n느긋한 실험"
 	_pour_label.text = text
+	if _total_label != null:
+		if level.has("total_target"):
+			var total := _current_total()
+			var target: Fraction = level.total_target
+			_total_label.visible = true
+			_total_label.text = "두 잔 합계: %s / %s" % [total.to_text(), target.to_text()]
+			_total_label.add_theme_color_override("font_color", UI.MINT if total.equals(target) else UI.CREAM)
+		else:
+			_total_label.visible = false
+
+
+func _current_total() -> Fraction:
+	var total := Fraction.make(0, 1)
+	for cup in cups:
+		for band in cup.bands:
+			total = total.add(band.current)
+	return total
 
 
 func _update_interactive() -> void:
@@ -852,10 +952,13 @@ func restart() -> void:
 	_finish_tutorial()
 	Log.event("retry", {
 		"level": str(level.id),
+		"chapter": chapter,
 		"attempt": attempt_index,
 		"pours": pours_used,
 		"hint_level": hint_level,
+		"challenge_key": challenge_key,
 		"bonus": is_bonus,
+		"bonus_key": bonus_key,
 	})
 	finished = false
 	pouring = false

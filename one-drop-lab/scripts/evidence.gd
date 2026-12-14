@@ -13,7 +13,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	started_at = Time.get_unix_time_from_system()
 	session_id = "%d-%d" % [int(started_at), OS.get_process_id()]
-	log_event("session_start", {"build": "v0.3"})
+	log_event("session_start", {"build": "v0.4"})
 
 
 func log_event(event: String, data: Dictionary = {}) -> void:
@@ -158,8 +158,16 @@ func _ordered_level_ids(stats: Dictionary) -> Array[String]:
 		var id := str(level.id)
 		if stats.has(id):
 			ids.append(id)
-	for level in Levels.bonus_all():
+	for key in Levels.bonus_keys(1):
+		var id := str(key)
+		if stats.has(id):
+			ids.append(id)
+	for level in Levels.chapter_levels(2):
 		var id := str(level.id)
+		if stats.has(id):
+			ids.append(id)
+	for key in Levels.bonus_keys(2):
+		var id := str(key)
 		if stats.has(id):
 			ids.append(id)
 	for raw_id in stats.keys():
@@ -172,8 +180,12 @@ func _ordered_level_ids(stats: Dictionary) -> Array[String]:
 func _format_level(id: String, s: Dictionary) -> String:
 	var meta := _level_meta(id)
 	var name := str(meta.guest)
+	var prefix := ""
+	if int(meta.get("chapter", 1)) == 2:
+		prefix = "2장 "
 	if bool(meta.bonus):
-		name = "보너스 " + name
+		prefix += "보너스 "
+	name = prefix + name
 	var first_decision := "-"
 	if float(s.first_decision) >= 0.0:
 		first_decision = "%.1f초" % float(s.first_decision)
@@ -191,13 +203,7 @@ func _format_level(id: String, s: Dictionary) -> String:
 
 
 func _level_meta(id: String) -> Dictionary:
-	for level in Levels.all():
-		if str(level.id) == id:
-			return {"guest": str(level.guest), "bonus": false}
-	for level in Levels.bonus_all():
-		if str(level.id) == id:
-			return {"guest": str(level.guest), "bonus": true}
-	return {"guest": id, "bonus": false}
+	return Levels.meta_for_id(id)
 
 
 func _hub_stats(events: Array) -> Dictionary:
@@ -285,4 +291,4 @@ func clear() -> void:
 	counts.clear()
 	started_at = Time.get_unix_time_from_system()
 	session_id = "%d-%d" % [int(started_at), OS.get_process_id()]
-	log_event("session_start", {"build": "v0.3", "reset": true})
+	log_event("session_start", {"build": "v0.4", "reset": true})

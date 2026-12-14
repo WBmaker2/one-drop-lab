@@ -21,7 +21,7 @@
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | 구현된 범위, 설계와 다른 점, 테스트 |
 | [IMPLEMENTATION_PLAN_v0.2.md](IMPLEMENTATION_PLAN_v0.2.md) | v0.2 구현 계획과 완료 기준 |
 | [IMPLEMENTATION_PLAN_v0.3.md](IMPLEMENTATION_PLAN_v0.3.md) | v0.3 구현 계획: 증거 도구·마당 대화·7/12 도전·웹 로딩 |
-| [CHAPTER2_PLAN.md](CHAPTER2_PLAN.md) | 2장 확장 초안: 전이 3 + 도전 2 (구현 전, 플레이테스트 후 결정) |
+| [CHAPTER2_PLAN.md](CHAPTER2_PLAN.md) | 2장 구현: 전이 3 + 도전 2 (v0.4, 실제 플레이테스트는 미실시) |
 | [PLAYTEST.md](PLAYTEST.md) | 5인 플레이테스트 스크립트 |
 | [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) | 자가 QA 기록과 5인 테스트 표 |
 | [UPDATELOG.md](UPDATELOG.md) | 변경 기록 |
@@ -184,6 +184,11 @@
 - "완벽한 한 방울" 도장: 첫 시도 + 최소 붓기 + 힌트 없음.
 - v0.3 보너스: 캠페인 클리어 후 `도전: 4붓기`와 `도전: 7/12`를 엽니다.
   두 도전의 별은 캠페인 15별과 분리해 저장합니다.
+- v0.4 2장: 1장 클리어 후 `2장 축제 이후`가 열립니다.
+  - 새 손님 3명: 여울(6/8), 고치(0.6), 달래(5/8+3/8)
+  - 2장 도전 2개: `0.6 두 붓기`, `세 번의 한 잔`
+  - 2장 캠페인 9별 + 도전 6별 = 15별, 1장과 분리 저장
+  - 자세한 수치와 해는 [CHAPTER2_PLAN.md](CHAPTER2_PLAN.md) 참고
 
 ---
 
@@ -450,9 +455,10 @@
 
 ### 포함
 
-- 5개 레벨 캠페인
-- 보너스 도전 2개 (4붓기, 7/12)
-- 연구소 마당 허브 (격자 이동 + 대화)
+- 1장 5개 레벨 캠페인
+- 2장 3개 전이 레벨 (6/8, 0.6, 두 잔)
+- 보너스/도전 4개 (4붓기, 7/12, 0.6 두 붓기, 세 번의 한 잔)
+- 연구소 마당 허브 (격자 이동 + 대화 + 1장/2장 탭)
 - 타이틀, 결과, 일시정지, 설정
 - 별, 손님 카드, 칭호
 - 로컬 저장
@@ -563,5 +569,6 @@
 - 레벨 수치와 연출: [level-plan.md](level-plan.md)
 - Godot 구조와 웹/터치: [technical-design.md](technical-design.md)
 - v0.3 구현 계획: [IMPLEMENTATION_PLAN_v0.3.md](IMPLEMENTATION_PLAN_v0.3.md)
+- 2장 구현/수치: [CHAPTER2_PLAN.md](CHAPTER2_PLAN.md)
 - 구현 노트: [IMPLEMENTATION.md](IMPLEMENTATION.md)
 - 변경 기록: [UPDATELOG.md](UPDATELOG.md)

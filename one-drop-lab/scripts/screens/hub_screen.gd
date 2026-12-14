@@ -1,10 +1,11 @@
 extends Control
 
-signal guest_requested(index: int)
+signal guest_requested(chapter: int, index: int)
+signal chapter_requested(chapter: int)
 signal settings_requested
 signal album_requested
 signal title_requested
-signal ending_requested
+signal ending_requested(chapter: int)
 
 const CELL := HubLayout.CELL
 const COLS := HubLayout.COLS
@@ -16,6 +17,7 @@ const TEX_GRID := "res://grid_movement/grid/lines/grid_lines.png"
 const TEX_BUSH := "res://decoration/bush.png"
 const TEX_ROCK := "res://grid_movement/grid/tiles/rock.png"
 
+var chapter := 1
 var _next_index := -1
 var _player_cell := HubLayout.START_CELL
 var _player: TextureRect
@@ -42,17 +44,22 @@ var _dialogue_enter: Button
 var _dialogue_close: Button
 
 
+func setup_chapter(value: int) -> void:
+	chapter = value
+
+
 func _ready() -> void:
 	theme = UI.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_reduced_motion = bool(GameState.setting("reduced_motion", false))
-	_blocked = HubLayout.blocked_cells()
+	_blocked = HubLayout.blocked_cells(chapter)
 	_build()
 	Log.event("hub_enter", {
+		"chapter": chapter,
 		"next": _next_index,
-		"cleared": GameState.cleared_count(),
-		"all_cleared": GameState.all_cleared(),
-		"stars": GameState.total_stars(),
+		"cleared": GameState.chapter_cleared_count(chapter),
+		"all_cleared": GameState.is_chapter_cleared(chapter),
+		"stars": GameState.chapter_stars(chapter),
 	})
 
 
@@ -105,22 +112,31 @@ func _build() -> void:
 	# Top bar.
 	var top := HBoxContainer.new()
 	top.custom_minimum_size = Vector2(0, 76)
-	top.add_theme_constant_override("separation", 12)
+	top.add_theme_constant_override("separation", 10)
 	root.add_child(top)
 	var title_box := VBoxContainer.new()
 	title_box.add_theme_constant_override("separation", 0)
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title_box)
-	title_box.add_child(UI.label("연구소 마당", 32, UI.INK, true))
-	title_box.add_child(UI.label("마당을 걸어 다니며 손님을 만나 보세요.", 17, UI.PANEL_DARK))
-	var star_label := UI.label("별 %d / %d" % [GameState.total_stars(), Levels.count() * 3], 20, UI.INK, true)
+	title_box.add_child(UI.label("연구소 마당" if chapter == 1 else "축제 이후의 마당", 32, UI.INK, true))
+	title_box.add_child(UI.label("마당을 걸어 다니며 손님을 만나 보세요." if chapter == 1 else "남은 재료로 마무리 영약을 만들어요.", 17, UI.PANEL_DARK))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	top.add_child(tabs)
+	tabs.add_child(_chapter_tab(1, "1장"))
+	tabs.add_child(_chapter_tab(2, "2장"))
+	var max_stars := Levels.chapter_max_stars(chapter)
+	var star_text := "별 %d / %d" % [GameState.chapter_stars(chapter), max_stars]
+	if chapter == 2:
+		star_text = "2장 별 %d / %d" % [GameState.chapter_stars(chapter), max_stars]
+	var star_label := UI.label(star_text, 20, UI.INK, true)
 	star_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(star_label)
-	if GameState.all_cleared():
-		var festival_btn := UI.button("축제·도전", false)
+	if GameState.is_chapter_cleared(chapter):
+		var festival_btn := UI.button("축제·도전" if chapter == 1 else "2장 엔딩", false)
 		festival_btn.pressed.connect(func() -> void:
 			AudioManager.play_sfx("click")
-			ending_requested.emit()
+			ending_requested.emit(chapter)
 		)
 		top.add_child(festival_btn)
 	var album_btn := UI.button("손님 카드", false)
@@ -197,13 +213,15 @@ func _build() -> void:
 	_place_prop(Vector2i(11, 3), "res://decoration/pebble.png", 0.7)
 	_place_prop(Vector2i(6, 5), "res://decoration/flower.png", 0.7)
 	_place_obstacles()
+	if chapter == 2:
+		_place_chapter2_decor()
 
-	# Determine the next guest.
-	for i in Levels.count():
-		if not GameState.is_cleared(i):
+	# Determine the next guest in this chapter.
+	for i in Levels.chapter_count(chapter):
+		if not GameState.is_chapter_level_cleared(chapter, i):
 			_next_index = i
 			break
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	for i in levels.size():
 		_add_guest(i, levels[i], i == _next_index)
 
@@ -287,6 +305,75 @@ func _build() -> void:
 		_pulse_control(_meet_button, UI.GOLD_LIGHT)
 
 
+func _chapter_tab(value: int, text: String) -> Button:
+	var button := UI.button(text, chapter == value)
+	button.custom_minimum_size = Vector2(82, 56)
+	button.add_theme_font_size_override("font_size", UI.s(18))
+	button.disabled = value == 2 and not GameState.is_chapter_unlocked(2)
+	if button.disabled:
+		button.tooltip_text = "1장을 먼저 클리어해 주세요."
+	button.pressed.connect(func() -> void:
+		if value != chapter:
+			AudioManager.play_sfx("click")
+			chapter_requested.emit(value)
+	)
+	return button
+
+
+func _place_chapter2_decor() -> void:
+	var lantern_cells: Array[Vector2i] = [Vector2i(1, 1), Vector2i(10, 1), Vector2i(6, 4)]
+	for cell in lantern_cells:
+		var lantern := Panel.new()
+		lantern.position = _cell_center(cell) - Vector2(9, 16)
+		lantern.size = Vector2(18, 28)
+		var lantern_style := StyleBoxFlat.new()
+		lantern_style.bg_color = Color(UI.GOLD, 0.9)
+		lantern_style.corner_radius_top_left = 9
+		lantern_style.corner_radius_top_right = 9
+		lantern_style.corner_radius_bottom_left = 9
+		lantern_style.corner_radius_bottom_right = 9
+		lantern_style.border_width_left = 2
+		lantern_style.border_width_top = 2
+		lantern_style.border_width_right = 2
+		lantern_style.border_width_bottom = 2
+		lantern_style.border_color = Color(UI.GOLD_DARK, 0.9)
+		lantern.add_theme_stylebox_override("panel", lantern_style)
+		lantern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_garden.add_child(lantern)
+
+	var confetti_colors := [UI.PINK, UI.GOLD, UI.MINT, UI.TEAL_DARK]
+	for i in 14:
+		var rect := ColorRect.new()
+		rect.color = Color(confetti_colors[i % confetti_colors.size()], 0.6)
+		rect.size = Vector2(7, 3)
+		rect.position = Vector2(30 + (i * 83) % 700, 18 + (i * 47) % 330)
+		rect.rotation = float(i % 4) * 0.35
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_garden.add_child(rect)
+
+	var bottle_box := Panel.new()
+	bottle_box.position = Vector2(10 * CELL + 8, 2 * CELL + 18)
+	bottle_box.size = Vector2(44, 40)
+	var box_style := StyleBoxFlat.new()
+	box_style.bg_color = Color("#9C6B45")
+	box_style.corner_radius_top_left = 8
+	box_style.corner_radius_top_right = 8
+	box_style.corner_radius_bottom_left = 8
+	box_style.corner_radius_bottom_right = 8
+	box_style.border_width_left = 2
+	box_style.border_width_top = 2
+	box_style.border_width_right = 2
+	box_style.border_width_bottom = 2
+	box_style.border_color = Color("#6F472C")
+	bottle_box.add_theme_stylebox_override("panel", box_style)
+	bottle_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_garden.add_child(bottle_box)
+	var bottle_label := UI.label("빈 병", 10, UI.CREAM, true)
+	bottle_label.position = bottle_box.position + Vector2(8, 8)
+	bottle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_garden.add_child(bottle_label)
+
+
 func _place_obstacles() -> void:
 	var bush_cells: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2)]
 	for cell in bush_cells:
@@ -317,11 +404,11 @@ func _place_obstacles() -> void:
 
 
 func _add_guest(index: int, level: Dictionary, is_next: bool) -> void:
-	var locked := not GameState.is_unlocked(index)
+	var locked := not GameState.is_chapter_level_unlocked(chapter, index)
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(104, 124)
 	button.size = Vector2(104, 124)
-	button.position = _cell_center(HubLayout.GUEST_CELLS[index]) - Vector2(52, 62)
+	button.position = _cell_center(HubLayout.guest_cells(chapter)[index]) - Vector2(52, 62)
 	button.focus_mode = Control.FOCUS_ALL
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.text = ""
@@ -362,7 +449,7 @@ func _add_guest(index: int, level: Dictionary, is_next: bool) -> void:
 	box.add_child(name_label)
 	var stars := "잠김"
 	if not locked:
-		var s := GameState.stars_for(index)
+		var s := GameState.stars_for_chapter(chapter, index)
 		stars = "★".repeat(s) + "☆".repeat(3 - s)
 	var star_label := UI.label(stars, 14, UI.GOLD_DARK if not locked else Color(UI.PANEL_DARK, 0.5), true)
 	star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -373,13 +460,14 @@ func _add_guest(index: int, level: Dictionary, is_next: bool) -> void:
 func _on_guest_pressed(index: int) -> void:
 	if _dialogue_open or _auto_walking:
 		return
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	if index < 0 or index >= levels.size():
 		return
 	var level: Dictionary = levels[index]
-	var locked := not GameState.is_unlocked(index)
-	var guest_cell: Vector2i = HubLayout.GUEST_CELLS[index]
+	var locked := not GameState.is_chapter_level_unlocked(chapter, index)
+	var guest_cell: Vector2i = HubLayout.guest_cells(chapter)[index]
 	Log.event("guest_tapped", {
+		"chapter": chapter,
 		"index": index,
 		"guest": str(level.guest),
 		"locked": locked,
@@ -388,7 +476,7 @@ func _on_guest_pressed(index: int) -> void:
 	})
 	if locked:
 		AudioManager.play_sfx("fail", -10.0)
-		Log.event("guest_locked_tapped", {"index": index, "guest": str(level.guest)})
+		Log.event("guest_locked_tapped", {"chapter": chapter, "index": index, "guest": str(level.guest)})
 		var previous := str(levels[maxi(0, index - 1)].guest)
 		_bubble_label.text = "아직 준비 중이에요. %s 님을 먼저 만나 주세요." % previous
 		return
@@ -398,12 +486,12 @@ func _on_guest_pressed(index: int) -> void:
 func _approach_guest(index: int) -> void:
 	if _dialogue_open or _auto_walking or _moving:
 		return
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	if index < 0 or index >= levels.size():
 		return
-	var guest_cell: Vector2i = HubLayout.GUEST_CELLS[index]
+	var guest_cell: Vector2i = HubLayout.guest_cells(chapter)[index]
 	if HubLayout.is_adjacent(_player_cell, guest_cell):
-		Log.event("guest_approach", {"index": index, "mode": "adjacent", "steps": 0})
+		Log.event("guest_approach", {"chapter": chapter, "index": index, "mode": "adjacent", "steps": 0})
 		_open_dialogue(index)
 		return
 	var path := HubPath.find_path_to_adjacent(_player_cell, guest_cell, _blocked)
@@ -411,7 +499,7 @@ func _approach_guest(index: int) -> void:
 		AudioManager.play_sfx("fail", -12.0)
 		_bubble_label.text = "지금은 그 손님에게 갈 수 없어요."
 		return
-	Log.event("guest_approach", {"index": index, "mode": "walk", "steps": path.size()})
+	Log.event("guest_approach", {"chapter": chapter, "index": index, "mode": "walk", "steps": path.size()})
 	_auto_walking = true
 	_update_interactive()
 	await _walk_path(path)
@@ -451,6 +539,7 @@ func _on_meet_pressed() -> void:
 	if _dialogue_open or _auto_walking or _moving:
 		return
 	Log.event("meet_pressed", {
+		"chapter": chapter,
 		"adjacent": _adjacent_guest(),
 		"next": _next_index,
 		"player": [_player_cell.x, _player_cell.y],
@@ -463,10 +552,11 @@ func _on_meet_pressed() -> void:
 
 
 func _adjacent_guest() -> int:
-	for i in HubLayout.GUEST_CELLS.size():
-		if not GameState.is_unlocked(i):
+	var cells := HubLayout.guest_cells(chapter)
+	for i in cells.size():
+		if not GameState.is_chapter_level_unlocked(chapter, i):
 			continue
-		if HubLayout.is_adjacent(_player_cell, HubLayout.GUEST_CELLS[i]):
+		if HubLayout.is_adjacent(_player_cell, cells[i]):
 			return i
 	return -1
 
@@ -474,7 +564,7 @@ func _adjacent_guest() -> int:
 func _update_bubble() -> void:
 	if _bubble_label == null or _dialogue_open:
 		return
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	var adjacent := _adjacent_guest()
 	if adjacent >= 0:
 		_bubble_label.text = "%s 님이 이야기를 기다려요. '말 걸기'를 눌러 보세요." % str(levels[adjacent].guest)
@@ -484,8 +574,11 @@ func _update_bubble() -> void:
 		_bubble_label.text = "다음 손님은 %s 님이에요. 손님을 누르면 걸어가요." % str(levels[_next_index].guest)
 		_meet_button.visible = true
 		_meet_button.text = "다음 손님"
-	elif GameState.all_cleared():
-		_bubble_label.text = "축제가 열렸어요! 위의 '축제·도전'에서 보너스에 도전할 수 있어요."
+	elif GameState.is_chapter_cleared(chapter):
+		if chapter == 1:
+			_bubble_label.text = "축제가 열렸어요! 위의 '축제·도전'에서 보너스에 도전할 수 있어요."
+		else:
+			_bubble_label.text = "2장 손님을 모두 만났어요! 위의 '2장 엔딩'에서 도전을 확인해요."
 		_meet_button.visible = false
 	else:
 		_bubble_label.text = "모든 손님을 만났어요! 별을 더 모아 볼까요?"
@@ -548,15 +641,15 @@ func _on_dialogue_enter() -> void:
 	if not _dialogue_open or _dialogue_guest < 0:
 		return
 	var index := _dialogue_guest
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	var guest := str(levels[index].guest)
 	_close_dialogue()
-	Log.event("bench_enter", {"index": index, "guest": guest, "via": "dialogue"})
-	guest_requested.emit(index)
+	Log.event("bench_enter", {"chapter": chapter, "index": index, "guest": guest, "via": "dialogue"})
+	guest_requested.emit(chapter, index)
 
 
 func _open_dialogue(index: int) -> void:
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	if index < 0 or index >= levels.size():
 		return
 	var level: Dictionary = levels[index]
@@ -572,7 +665,7 @@ func _open_dialogue(index: int) -> void:
 	_update_interactive()
 	_pulse_control(_dialogue_enter, UI.GOLD_LIGHT)
 	AudioManager.play_sfx("page", -8.0)
-	Log.event("dialogue_open", {"index": index, "guest": str(level.guest)})
+	Log.event("dialogue_open", {"chapter": chapter, "index": index, "guest": str(level.guest)})
 
 
 func _close_dialogue() -> void:
@@ -584,7 +677,7 @@ func _close_dialogue() -> void:
 	_dialogue_guest = -1
 	_update_bubble()
 	_update_interactive()
-	Log.event("dialogue_close", {"index": index})
+	Log.event("dialogue_close", {"chapter": chapter, "index": index})
 
 
 func _build_dialogue() -> void:

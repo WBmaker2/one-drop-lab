@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 
 const SAVE_PATH := "user://one_drop_lab_save.json"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 var data: Dictionary = {}
 var current_level_index: int = 0
@@ -133,6 +133,74 @@ func all_cleared() -> bool:
 	return cleared_count() >= Levels.count()
 
 
+# --- Chapter-aware helpers --------------------------------------------------
+
+
+func level_id_for(chapter: int, index: int) -> String:
+	return str(Levels.get_chapter_level(chapter, index).id)
+
+
+func is_chapter_level_cleared(chapter: int, index: int) -> bool:
+	return level_id_for(chapter, index) in data.get("cleared", [])
+
+
+func is_chapter_unlocked(chapter: int) -> bool:
+	if chapter <= 1:
+		return true
+	return is_chapter_cleared(chapter - 1)
+
+
+func is_chapter_level_unlocked(chapter: int, index: int) -> bool:
+	if index <= 0:
+		return is_chapter_unlocked(chapter)
+	return is_chapter_level_cleared(chapter, index - 1)
+
+
+func stars_for_chapter(chapter: int, index: int) -> int:
+	return int(data.get("stars", {}).get(level_id_for(chapter, index), 0))
+
+
+func best_pours_for_chapter(chapter: int, index: int) -> int:
+	return int(data.get("best_pours", {}).get(level_id_for(chapter, index), 0))
+
+
+func chapter_stars(chapter: int) -> int:
+	var total := 0
+	for i in Levels.chapter_count(chapter):
+		total += stars_for_chapter(chapter, i)
+	return total
+
+
+func chapter_cleared_count(chapter: int) -> int:
+	var total := 0
+	for i in Levels.chapter_count(chapter):
+		if is_chapter_level_cleared(chapter, i):
+			total += 1
+	return total
+
+
+func is_chapter_cleared(chapter: int) -> bool:
+	return chapter_cleared_count(chapter) >= Levels.chapter_count(chapter)
+
+
+func chapter_bonus_stars(chapter: int) -> int:
+	var total := 0
+	for key in Levels.bonus_keys(chapter):
+		total += bonus_stars(str(key))
+	return total
+
+
+func chapter_total_stars(chapter: int) -> int:
+	return chapter_stars(chapter) + chapter_bonus_stars(chapter)
+
+
+func next_uncleared_index_for(chapter: int) -> int:
+	for i in Levels.chapter_count(chapter):
+		if not is_chapter_level_cleared(chapter, i):
+			return i
+	return Levels.chapter_count(chapter) - 1
+
+
 func bonus_stars(key: String) -> int:
 	return int(data.get("bonus", {}).get(key, {}).get("stars", 0))
 
@@ -160,14 +228,17 @@ func set_bonus_result(key: String, stars: int, pours: int) -> void:
 
 
 func mark_seen(index: int) -> void:
-	var id := level_id(index)
+	mark_seen_chapter(1, index)
+
+
+func mark_seen_chapter(chapter: int, index: int) -> void:
+	var id := level_id_for(chapter, index)
 	if not id in data.seen_guests:
 		data.seen_guests.append(id)
 		save_game()
 
 
-func set_result(index: int, stars: int, pours: int) -> void:
-	var id := level_id(index)
+func _save_level_result(id: String, stars: int, pours: int) -> void:
 	var old_stars := int(data.stars.get(id, 0))
 	if stars > old_stars:
 		data.stars[id] = stars
@@ -179,6 +250,14 @@ func set_result(index: int, stars: int, pours: int) -> void:
 	if not id in data.seen_guests:
 		data.seen_guests.append(id)
 	save_game()
+
+
+func set_result(index: int, stars: int, pours: int) -> void:
+	_save_level_result(level_id(index), stars, pours)
+
+
+func set_chapter_result(chapter: int, index: int, stars: int, pours: int) -> void:
+	_save_level_result(level_id_for(chapter, index), stars, pours)
 
 
 func next_uncleared_index() -> int:

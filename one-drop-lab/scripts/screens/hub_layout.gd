@@ -17,6 +17,12 @@ const GUEST_CELLS := [
 	Vector2i(7, 3),
 ]
 
+const GUEST_CELLS_CH2 := [
+	Vector2i(2, 1),
+	Vector2i(5, 1),
+	Vector2i(8, 1),
+]
+
 ## Bushes, a rock, and a two-cell pond. None of these may cut off a guest.
 const OBSTACLE_CELLS := [
 	Vector2i(2, 2),
@@ -38,8 +44,14 @@ static func is_adjacent(a: Vector2i, b: Vector2i) -> bool:
 	return absi(a.x - b.x) + absi(a.y - b.y) == 1
 
 
-static func blocked_cells() -> Array:
+static func guest_cells(chapter: int = 1) -> Array:
+	if chapter == 2:
+		return GUEST_CELLS_CH2
+	return GUEST_CELLS
+
+
+static func blocked_cells(chapter: int = 1) -> Array:
 	var blocked: Array = []
-	blocked.append_array(GUEST_CELLS)
+	blocked.append_array(guest_cells(chapter))
 	blocked.append_array(OBSTACLE_CELLS)
 	return blocked

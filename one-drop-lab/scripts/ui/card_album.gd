@@ -2,6 +2,12 @@ extends Control
 
 signal closed
 
+var chapter := 1
+
+
+func setup_chapter(value: int) -> void:
+	chapter = value
+
 
 func _ready() -> void:
 	theme = UI.theme()
@@ -36,12 +42,21 @@ func _build() -> void:
 	var title := UI.label("손님 카드", 30, UI.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	box.add_child(UI.label("지금까지 만난 손님과 조제법을 모아 두었어요.", 16, UI.PANEL_DARK))
+
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 8)
+	box.add_child(tabs)
+	tabs.add_child(_chapter_tab(1, "1장 축제 전날"))
+	tabs.add_child(_chapter_tab(2, "2장 축제 이후"))
+
+	var subtitle_text := "지금까지 만난 손님과 조제법을 모아 두었어요." if chapter == 1 else "축제 이후에 만난 손님과 전이 조제법을 모아 두었어요."
+	box.add_child(UI.label(subtitle_text, 16, UI.PANEL_DARK))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 10)
 	cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(cards)
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	for i in levels.size():
 		cards.add_child(_card(i, levels[i]))
 	var close := UI.button("닫기", true)
@@ -53,8 +68,33 @@ func _build() -> void:
 	box.add_child(close)
 
 
+func _chapter_tab(value: int, text: String) -> Button:
+	var button := UI.button(text, chapter == value)
+	button.custom_minimum_size = Vector2(190, 48)
+	button.add_theme_font_size_override("font_size", UI.s(17))
+	button.disabled = value == 2 and not GameState.is_chapter_unlocked(2)
+	if button.disabled:
+		button.tooltip_text = "1장을 먼저 클리어해 주세요."
+	button.pressed.connect(func() -> void:
+		_switch_chapter(value)
+	)
+	return button
+
+
+func _switch_chapter(value: int) -> void:
+	if value == chapter:
+		return
+	if value == 2 and not GameState.is_chapter_unlocked(2):
+		return
+	chapter = value
+	for child in get_children():
+		child.queue_free()
+	_build()
+
+
 func _card(index: int, level: Dictionary) -> PanelContainer:
-	var unlocked := GameState.is_unlocked(index)
+	var unlocked := GameState.is_chapter_level_unlocked(chapter, index)
+	var cleared := GameState.is_chapter_level_cleared(chapter, index)
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(190, 0)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -68,7 +108,7 @@ func _card(index: int, level: Dictionary) -> PanelContainer:
 	style.border_width_top = 3
 	style.border_width_right = 3
 	style.border_width_bottom = 3
-	style.border_color = Color(UI.GOLD, 0.85) if GameState.is_cleared(index) else Color(UI.PANEL_DARK, 0.35)
+	style.border_color = Color(UI.GOLD, 0.85) if cleared else Color(UI.PANEL_DARK, 0.35)
 	card.add_theme_stylebox_override("panel", style)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 10)
@@ -97,7 +137,7 @@ func _card(index: int, level: Dictionary) -> PanelContainer:
 	box.add_child(concept)
 	var stars := "잠김"
 	if unlocked:
-		var s := GameState.stars_for(index)
+		var s := GameState.stars_for_chapter(chapter, index)
 		stars = "★".repeat(s) + "☆".repeat(3 - s)
 	var sl := UI.label(stars, 18, UI.GOLD_DARK if unlocked else Color(UI.PANEL_DARK, 0.5), true)
 	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

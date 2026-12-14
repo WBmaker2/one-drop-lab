@@ -2,8 +2,15 @@ extends Control
 
 signal hub_requested
 signal title_requested
-signal challenge_requested
+signal challenge_requested(key: String)
 signal bonus_challenge_requested(key: String)
+signal chapter_requested(chapter: int)
+
+var chapter := 1
+
+
+func setup_chapter(value: int) -> void:
+	chapter = value
 
 
 func _ready() -> void:
@@ -25,7 +32,7 @@ func _build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(960, 620)
+	panel.custom_minimum_size = Vector2(960, 680)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 30)
@@ -36,10 +43,13 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
-	var title := UI.label("달빛 영약 축제", 38, UI.INK, true)
+
+	var title_text := "달빛 영약 축제" if chapter == 1 else "축제 이후의 연구소"
+	var sub_text := "다섯 손님이 모두 모였어요. 오늘의 연구소는 활짝 열렸습니다." if chapter == 1 else "세 손님의 마무리 영약까지 완성했어요."
+	var title := UI.label(title_text, 38, UI.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var sub := UI.label("다섯 손님이 모두 모였어요. 오늘의 연구소는 활짝 열렸습니다.", 18, UI.PANEL_DARK)
+	var sub := UI.label(sub_text, 18, UI.PANEL_DARK)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	box.add_child(UI.spacer(4))
@@ -48,27 +58,36 @@ func _build() -> void:
 	guests.alignment = BoxContainer.ALIGNMENT_CENTER
 	guests.add_theme_constant_override("separation", 12)
 	box.add_child(guests)
-	var levels := Levels.all()
+	var levels := Levels.chapter_levels(chapter)
 	for i in levels.size():
 		guests.add_child(_guest_card(i, levels[i]))
 	box.add_child(UI.spacer(4))
 
-	var total := GameState.total_stars()
-	var max_stars := Levels.count() * 3
-	var total_label := UI.label("모은 별  %d / %d" % [total, max_stars], 20, UI.GOLD_DARK, true)
+	var total := GameState.chapter_stars(chapter)
+	var max_stars := Levels.chapter_max_stars(chapter)
+	if chapter == 2:
+		total = GameState.chapter_total_stars(2)
+		max_stars += Levels.bonus_keys(2).size() * 3
+	var total_text := "모은 별  %d / %d" % [total, max_stars]
+	if chapter == 2:
+		total_text = "2장 별  %d / %d" % [total, max_stars]
+	var total_label := UI.label(total_text, 20, UI.GOLD_DARK, true)
 	total_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(total_label)
-	if total >= max_stars:
-		var stamp := UI.label("한 방울 명인", 22, UI.CREAM, true)
+
+	var stamp_text := _stamp_text(total, max_stars)
+	if stamp_text != "":
+		var stamp := UI.label(stamp_text, 22, UI.CREAM, true)
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var stamp_panel := PanelContainer.new()
 		stamp_panel.add_theme_stylebox_override("panel", _stamp_style())
-		stamp_panel.custom_minimum_size = Vector2(260, 0)
+		stamp_panel.custom_minimum_size = Vector2(300, 0)
 		stamp_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		stamp_panel.add_child(stamp)
 		box.add_child(stamp_panel)
 	else:
-		var more := UI.label("손님을 다시 만나 별을 더 모아 볼 수 있어요.", 16, UI.PANEL_DARK, false)
+		var more_text := "손님을 다시 만나 별을 더 모아 볼 수 있어요." if chapter == 1 else "2장 손님과 도전에서 별을 더 모아 볼 수 있어요."
+		var more := UI.label(more_text, 16, UI.PANEL_DARK, false)
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(more)
 
@@ -87,12 +106,15 @@ func _build() -> void:
 		hub_requested.emit()
 	)
 	buttons.add_child(hub)
-	buttons.add_child(_challenge_box("도전: 4붓기", "four_pours", func() -> void:
-		challenge_requested.emit()
-	))
-	buttons.add_child(_challenge_box("도전: 7/12", "bonus_7_12", func() -> void:
-		bonus_challenge_requested.emit("bonus_7_12")
-	))
+	for key in Levels.bonus_keys(chapter):
+		var entry := _entry_for(key)
+		var label := str(entry.get("short_title", entry.get("title", key)))
+		buttons.add_child(_challenge_box(label, key, func() -> void:
+			if key == "bonus_7_12":
+				bonus_challenge_requested.emit(key)
+			else:
+				challenge_requested.emit(key)
+		))
 	var title_btn := UI.button("타이틀로", false)
 	title_btn.custom_minimum_size = Vector2(150, 0)
 	title_btn.pressed.connect(func() -> void:
@@ -100,17 +122,57 @@ func _build() -> void:
 		title_requested.emit()
 	)
 	buttons.add_child(title_btn)
-	var note := UI.label("보너스 도전 기록은 캠페인 별과 따로 저장돼요.", 13, Color(UI.PANEL_DARK, 0.8))
+	var note_text := "보너스 도전 기록은 캠페인 별과 따로 저장돼요." if chapter == 1 else "2장 도전 기록은 2장 캠페인 별과 따로 저장돼요."
+	var note := UI.label(note_text, 13, Color(UI.PANEL_DARK, 0.8))
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
+
+	var chapter_btn: Button
+	if chapter == 1:
+		chapter_btn = UI.button("2장: 축제 이후", true)
+		chapter_btn.custom_minimum_size = Vector2(220, 52)
+		chapter_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			chapter_requested.emit(2)
+		)
+	else:
+		chapter_btn = UI.button("1장으로", false)
+		chapter_btn.custom_minimum_size = Vector2(160, 48)
+		chapter_btn.pressed.connect(func() -> void:
+			AudioManager.play_sfx("click")
+			chapter_requested.emit(1)
+		)
+	box.add_child(chapter_btn)
+	if chapter == 1 and not bool(GameState.setting("reduced_motion", false)):
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(chapter_btn, "modulate", Color(1.0, 0.96, 0.78), 0.8).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(chapter_btn, "modulate", Color.WHITE, 0.8).set_trans(Tween.TRANS_SINE)
 	AudioManager.play_sfx("success", -5.0)
+
+
+func _entry_for(key: String) -> Dictionary:
+	if key == "bonus_7_12":
+		return Levels.bonus_level(key)
+	return Levels.challenge_level(key)
+
+
+func _stamp_text(total: int, max_stars: int) -> String:
+	if chapter == 1:
+		return "한 방울 명인" if total >= max_stars else ""
+	if total >= max_stars:
+		return "한 방울 명인 · 2장"
+	if total >= 9:
+		return "축제 마무리꾼"
+	if total >= 5:
+		return "정리 손길"
+	return ""
 
 
 func _challenge_box(label: String, key: String, action: Callable) -> VBoxContainer:
 	var wrap := VBoxContainer.new()
 	wrap.add_theme_constant_override("separation", 2)
 	var button := UI.button(label, false)
-	button.custom_minimum_size = Vector2(190, 0)
+	button.custom_minimum_size = Vector2(180, 0)
 	button.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		action.call()
@@ -162,7 +224,7 @@ func _guest_card(index: int, level: Dictionary) -> PanelContainer:
 	concept.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	concept.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(concept)
-	var stars := GameState.stars_for(index)
+	var stars := GameState.stars_for_chapter(chapter, index)
 	var star_label := UI.label("★".repeat(stars) + "☆".repeat(3 - stars), 16, UI.GOLD_DARK, true)
 	star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(star_label)
