@@ -15,6 +15,7 @@ const GUEST_COLORS := {
 	"bupuli": "#F2A6C8",
 	"noeul": "#B79CED",
 	"byeori": "#F2B05E",
+	"iseul": "#A8D8EA",
 }
 
 
@@ -54,6 +55,7 @@ static func all() -> Array:
 			"guest_color": Color(GUEST_COLORS["mongle"]),
 			"hue_shift": 0.0,
 			"request": "축제에서 깨어 있으려면 달빛 즙 3/4컵이 필요해요.",
+			"greeting": "하아암... 오늘 밤 축제에 쓸 달빛 즙을 부탁해요.",
 			"concept": "등치분수 · 1/2 = 2/4",
 			"cups": [_cup([_band([3, 4])], "3/4컵")],
 			"bottles": [_b([1, 2]), _b([1, 4]), _b([1, 4]), _b([1, 3])],
@@ -73,6 +75,7 @@ static func all() -> Array:
 			"guest_color": Color(GUEST_COLORS["chagok"]),
 			"hue_shift": -0.22,
 			"request": "5/6컵이에요. 1/2과 1/3은 다르게 생겼지만, 같이 부으면 딱 맞아요.",
+			"greeting": "안녕! 오늘은 병을 가지런히 정리하고 싶어요.",
 			"concept": "통분 · 1/2 + 1/3 = 5/6",
 			"cups": [_cup([_band([5, 6])], "5/6컵", [1, 1], 6)],
 			"bottles": [_b([1, 2]), _b([1, 3]), _b([1, 6]), _b([1, 4]), _b([1, 4])],
@@ -92,6 +95,7 @@ static func all() -> Array:
 			"guest_color": Color(GUEST_COLORS["bupuli"]),
 			"hue_shift": 0.38,
 			"request": "1과 1/4컵... 저, 큰 비커가 필요해요.",
+			"greeting": "저, 저기... 큰 비커 하나만 빌려 주실 수 있나요?",
 			"concept": "대분수 · 5/4 = 1과 1/4",
 			"cups": [_cup([_band([5, 4])], "1과 1/4컵", [2, 1], 4)],
 			"bottles": [_b([3, 4]), _b([1, 2]), _b([1, 4]), _b([1, 4]), _b([1, 3]), _b([1, 3])],
@@ -111,6 +115,7 @@ static func all() -> Array:
 			"guest_color": Color(GUEST_COLORS["noeul"]),
 			"hue_shift": 0.20,
 			"request": "노을처럼, 3/4은 금빛, 1/4은 파란색이에요.",
+			"greeting": "오늘 밤 노을처럼 예쁜 두 색 영약을 만들고 싶어요.",
 			"concept": "부분-전체 · 3/4 + 1/4 = 1",
 			"cups": [_cup([
 				_band([3, 4], GOLD, COLOR_GOLD, "금빛"),
@@ -140,6 +145,7 @@ static func all() -> Array:
 			"guest_color": Color(GUEST_COLORS["byeori"]),
 			"hue_shift": -0.47,
 			"request": "세 잔 부탁해요. 3/4, 1/2, 1컵. 재료는 한 번뿐이에요.",
+			"greeting": "축제의 세 잔을 준비하러 왔어요. 재료는 한 번뿐이에요.",
 			"concept": "배분 · 3/4, 1/2, 1컵",
 			"cups": [
 				_cup([_band([3, 4])], "3/4컵"),
@@ -160,6 +166,41 @@ static func all() -> Array:
 			],
 		},
 	]
+
+
+static func bonus_all() -> Array:
+	return [
+		{
+			"id": "bonus_7_12",
+			"guest": "이슬",
+			"title": "도전: 이슬의 7/12",
+			"guest_color": Color(GUEST_COLORS["iseul"]),
+			"hue_shift": -0.08,
+			"request": "7/12컵이 필요해요. 1/3과 1/4, 어떤 병을 고를까요?",
+			"greeting": "조용히 문을 연 이슬이 7/12컵을 부탁해요.",
+			"concept": "통분 · 1/3 + 1/4 = 7/12",
+			"cups": [_cup([_band([7, 12])], "7/12컵", [1, 1], 12)],
+			"bottles": [
+				_b([1, 3]), _b([1, 4]), _b([1, 6]),
+				_b([1, 12]), _b([1, 4]), _b([1, 2]),
+			],
+			"pour_limit": 3,
+			"optimal": 2,
+			"success": "7/12! 이슬이 반짝이며 웃었어요.",
+			"hints": [
+				"분모를 12로 맞춰 볼까요?",
+				"1/3은 4/12, 1/4은 3/12예요.",
+				"4/12 + 3/12 = 7/12이에요.",
+			],
+		},
+	]
+
+
+static func bonus_level(key: String) -> Dictionary:
+	for level in bonus_all():
+		if str(level.id) == key:
+			return level
+	return {}
 
 
 static func get_level(index: int) -> Dictionary:

@@ -3,7 +3,7 @@ extends Node
 signal state_changed
 
 const SAVE_PATH := "user://one_drop_lab_save.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var data: Dictionary = {}
 var current_level_index: int = 0
@@ -21,6 +21,7 @@ func _default_data() -> Dictionary:
 		"best_pours": {},
 		"cleared": [],
 		"seen_guests": [],
+		"bonus": {},
 		"tutorial_done": false,
 		"settings": {
 			"music": true,
@@ -54,6 +55,9 @@ func load_game() -> void:
 						data.settings[skey] = parsed.settings[skey]
 			else:
 				data[key] = parsed[key]
+	data["version"] = SAVE_VERSION
+	if typeof(data.get("bonus")) != TYPE_DICTIONARY:
+		data["bonus"] = {}
 
 
 func save_game() -> void:
@@ -105,8 +109,8 @@ func tutorial_done() -> bool:
 	return bool(data.get("tutorial_done", false))
 
 
-func set_tutorial_done() -> void:
-	data["tutorial_done"] = true
+func set_tutorial_done(value: bool = true) -> void:
+	data["tutorial_done"] = value
 	save_game()
 
 
@@ -115,6 +119,44 @@ func total_stars() -> int:
 	for i in Levels.count():
 		total += stars_for(i)
 	return total
+
+
+func cleared_count() -> int:
+	var total := 0
+	for i in Levels.count():
+		if is_cleared(i):
+			total += 1
+	return total
+
+
+func all_cleared() -> bool:
+	return cleared_count() >= Levels.count()
+
+
+func bonus_stars(key: String) -> int:
+	return int(data.get("bonus", {}).get(key, {}).get("stars", 0))
+
+
+func bonus_best_pours(key: String) -> int:
+	return int(data.get("bonus", {}).get(key, {}).get("best_pours", 0))
+
+
+func is_bonus_cleared(key: String) -> bool:
+	return bool(data.get("bonus", {}).get(key, {}).get("cleared", false))
+
+
+func set_bonus_result(key: String, stars: int, pours: int) -> void:
+	if typeof(data.get("bonus")) != TYPE_DICTIONARY:
+		data["bonus"] = {}
+	var entry: Dictionary = data.bonus.get(key, {})
+	if stars > int(entry.get("stars", 0)):
+		entry["stars"] = stars
+	var old_pours := int(entry.get("best_pours", 0))
+	if old_pours == 0 or pours < old_pours:
+		entry["best_pours"] = pours
+	entry["cleared"] = true
+	data.bonus[key] = entry
+	save_game()
 
 
 func mark_seen(index: int) -> void:

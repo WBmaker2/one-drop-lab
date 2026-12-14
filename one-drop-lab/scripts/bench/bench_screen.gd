@@ -1,12 +1,16 @@
 extends Control
 
 signal level_cleared(index: int, stars: int, pours: int, attempts: int, perfect: bool)
+signal bonus_cleared(key: String, stars: int, pours: int, attempts: int, perfect: bool)
 signal exit_requested
 signal pause_requested
 
 var level_index := 0
 var attempt_index := 0
 var level: Dictionary = {}
+var is_bonus := false
+var bonus_key := ""
+var relaxed_pour := false
 var cups_data: Array = []
 var bottles_data: Array = []
 var cups: Array[BeakerView] = []
@@ -52,21 +56,42 @@ func setup(index: int, attempt: int = 0, is_challenge: bool = false) -> void:
 	level_index = index
 	attempt_index = attempt
 	challenge = is_challenge
+	is_bonus = false
+	bonus_key = ""
+	reduced_motion = bool(GameState.setting("reduced_motion", false))
+
+
+func setup_bonus(key: String, attempt: int = 0) -> void:
+	level_index = -1
+	attempt_index = attempt
+	challenge = false
+	is_bonus = true
+	bonus_key = key
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
 
 
 func _ready() -> void:
 	theme = UI.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	level = Levels.get_level(level_index)
-	if challenge:
-		level.pour_limit = int(level.optimal)
-		level.title = "도전: " + str(level.title)
-		level.hints = ["도전 모드예요. 4번 안에 세 잔을 모두 맞춰 보세요."]
+	if is_bonus:
+		level = Levels.bonus_level(bonus_key)
+		if level.is_empty():
+			push_error("Unknown bonus level: %s" % bonus_key)
+			return
+	else:
+		level = Levels.get_level(level_index)
+		if challenge:
+			level.pour_limit = int(level.optimal)
+			level.title = "도전: " + str(level.title)
+			level.hints = ["도전 모드예요. 4번 안에 세 잔을 모두 맞춰 보세요."]
+		elif bool(GameState.setting("relaxed", false)):
+			level.pour_limit = int(level.pour_limit) + 1
+			relaxed_pour = true
 	cups_data = level.cups
 	bottles_data = level.bottles
 	reduced_motion = bool(GameState.setting("reduced_motion", false))
-	GameState.mark_seen(level_index)
+	if not is_bonus:
+		GameState.mark_seen(level_index)
 	_level_started_ms = Time.get_ticks_msec()
 	Log.event("level_ready", {
 		"level": str(level.id),
@@ -74,6 +99,8 @@ func _ready() -> void:
 		"optimal": int(level.optimal),
 		"limit": int(level.pour_limit),
 		"challenge": challenge,
+		"bonus": is_bonus,
+		"relaxed": relaxed_pour,
 		"cups": cups_data.size(),
 		"bottles": bottles_data.size(),
 	})
@@ -84,16 +111,23 @@ func _ready() -> void:
 	_update_cup_selection()
 	_update_all()
 	_start_tutorial_if_needed()
+	if relaxed_pour:
+		_show_notice("손님이 조금 더 기다려 주기로 했어요. 붓기 1번이 늘었어요.")
+		Log.event("lenient_pour_added", {
+			"level": str(level.id),
+			"limit": int(level.pour_limit),
+		})
 	AudioManager.play_sfx("pick", -8.0)
 
 
 func _start_tutorial_if_needed() -> void:
-	if level_index != 0 or GameState.tutorial_done():
+	if is_bonus or level_index != 0 or GameState.tutorial_done():
 		return
 	_tutorial_active = true
 	_tutorial_stage = 0
 	_tutorial_label.text = "병을 눌러 고르고, 잔을 눌러 부어 보세요."
 	_tutorial_panel.visible = true
+	Log.event("tutorial_start", {"level": str(level.id), "attempt": attempt_index})
 	if not bottle_cards.is_empty():
 		bottle_cards[0].set_highlight(true)
 
@@ -106,6 +140,7 @@ func _finish_tutorial() -> void:
 	for card in bottle_cards:
 		card.set_highlight(false)
 	GameState.set_tutorial_done()
+	Log.event("tutorial_done", {"level": str(level.id), "attempt": attempt_index})
 
 
 func _process(delta: float) -> void:
@@ -116,6 +151,11 @@ func _process(delta: float) -> void:
 		_auto_nudged = true
 		_show_notice("막혔다면 아래의 힌트 버튼을 눌러 볼까요?")
 		_pulse_control(_hint_button, UI.GOLD_LIGHT)
+		Log.event("hint_nudge", {
+			"level": str(level.id),
+			"attempt": attempt_index,
+			"idle": snappedf(_idle_time, 0.1),
+		})
 
 
 func _pulse_control(control: Control, color: Color, loops: int = 3) -> void:
@@ -439,6 +479,7 @@ func _on_bottle_pressed(index: int) -> void:
 		for card in bottle_cards:
 			card.set_highlight(false)
 		_pulse_control(_pour_button, UI.GOLD_LIGHT)
+		Log.event("tutorial_step", {"level": str(level.id), "stage": 1})
 	_idle_time = 0.0
 	_update_cards()
 	_update_cup_selection()
@@ -499,6 +540,14 @@ func _pour() -> void:
 	var old_amount: Fraction = cup.bands[band_index].current
 	var added: Fraction = bottle.amount
 	var new_amount := old_amount.add(added)
+	if pours_used == 0:
+		var elapsed := float(Time.get_ticks_msec() - _level_started_ms) / 1000.0
+		Log.event("first_pour", {
+			"level": str(level.id),
+			"attempt": attempt_index,
+			"bottle": added.to_text(),
+			"seconds": snappedf(elapsed, 0.01),
+		})
 	Log.event("pour", {
 		"level": str(level.id),
 		"attempt": attempt_index,
@@ -575,8 +624,22 @@ func _success() -> void:
 		"optimal": int(level.optimal),
 		"perfect": perfect,
 		"hint_used": hint_used,
+		"bonus": is_bonus,
 	})
-	if level_index == Levels.count() - 1 and attempt_index == 0:
+	if is_bonus:
+		Log.event("bonus_clear", {
+			"level": str(level.id),
+			"bonus_key": bonus_key,
+			"pours": pours_used,
+			"stars": stars,
+		})
+		Log.event("transfer_success", {
+			"level": str(level.id),
+			"bonus": true,
+			"pours": pours_used,
+			"stars": stars,
+		})
+	elif level_index == Levels.count() - 1 and attempt_index == 0:
 		Log.event("transfer_success", {
 			"level": str(level.id),
 			"pours": pours_used,
@@ -586,7 +649,10 @@ func _success() -> void:
 	await get_tree().create_timer(0.8 if not reduced_motion else 0.2).timeout
 	if gen != _generation:
 		return
-	level_cleared.emit(level_index, stars, pours_used, attempt_index, perfect)
+	if is_bonus:
+		bonus_cleared.emit(bonus_key, stars, pours_used, attempt_index, perfect)
+	else:
+		level_cleared.emit(level_index, stars, pours_used, attempt_index, perfect)
 
 
 func _calculate_stars() -> int:
@@ -617,6 +683,7 @@ func _fail_overflow(cup: BeakerView, band_index: int, excess: Fraction) -> void:
 		"cup": cup.cup_index,
 		"band": label,
 		"pours": pours_used,
+		"bonus": is_bonus,
 	})
 	_show_fail(title, cause)
 	_update_interactive()
@@ -643,6 +710,7 @@ func _fail_shortfall() -> void:
 		"reason": "shortfall",
 		"gaps": parts,
 		"pours": pours_used,
+		"bonus": is_bonus,
 	})
 	_show_fail("조금 모자라요", " · ".join(parts))
 	_update_interactive()
@@ -761,6 +829,8 @@ func _update_hud() -> void:
 	var text := "붓기 %d번 남음" % remaining
 	if remaining <= 0:
 		text = "마지막 붓기"
+	if relaxed_pour:
+		text += "\n느긋한 실험"
 	_pour_label.text = text
 
 
@@ -785,6 +855,7 @@ func restart() -> void:
 		"attempt": attempt_index,
 		"pours": pours_used,
 		"hint_level": hint_level,
+		"bonus": is_bonus,
 	})
 	finished = false
 	pouring = false
@@ -807,6 +878,10 @@ func restart() -> void:
 	if attempt_index >= 2 and hint_level == 0:
 		_show_notice("두 번째 시도예요. 막혔다면 힌트를 눌러 볼까요?")
 		_pulse_control(_hint_button, UI.GOLD_LIGHT)
+		Log.event("retry_nudge", {
+			"level": str(level.id),
+			"attempt": attempt_index,
+		})
 	AudioManager.play_sfx("pick", -8.0)
 
 

@@ -29,7 +29,7 @@ func _build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(980, 640)
+	panel.custom_minimum_size = Vector2(1000, 690)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 24)
@@ -43,9 +43,15 @@ func _build() -> void:
 	var title := UI.label("플레이 기록", 30, UI.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	_summary_label = UI.label("", 16, UI.PANEL_DARK, false)
+	var summary_scroll := ScrollContainer.new()
+	summary_scroll.custom_minimum_size = Vector2(0, 190)
+	summary_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(summary_scroll)
+	_summary_label = UI.label("", 14, UI.PANEL_DARK, false)
 	_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_summary_label)
+	_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_scroll.add_child(_summary_label)
 	var log_scroll := ScrollContainer.new()
 	log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -53,7 +59,7 @@ func _build() -> void:
 	_log_edit = TextEdit.new()
 	_log_edit.editable = false
 	_log_edit.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	_log_edit.custom_minimum_size = Vector2(920, 360)
+	_log_edit.custom_minimum_size = Vector2(940, 240)
 	_log_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_edit.add_theme_font_override("font", UI.regular())
 	_log_edit.add_theme_font_size_override("font_size", UI.s(13))
@@ -67,16 +73,24 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 8)
 	box.add_child(buttons)
-	var copy_btn := UI.button("클립보드에 복사", true)
-	copy_btn.custom_minimum_size = Vector2(200, 56)
+	var export_btn := UI.button("기록 파일 저장", true)
+	export_btn.custom_minimum_size = Vector2(190, 56)
+	export_btn.pressed.connect(_on_export)
+	buttons.add_child(export_btn)
+	var copy_btn := UI.button("전체 복사", false)
+	copy_btn.custom_minimum_size = Vector2(140, 56)
 	copy_btn.pressed.connect(_on_copy)
 	buttons.add_child(copy_btn)
+	var summary_btn := UI.button("요약 복사", false)
+	summary_btn.custom_minimum_size = Vector2(140, 56)
+	summary_btn.pressed.connect(_on_copy_summary)
+	buttons.add_child(summary_btn)
 	_clear_button = UI.button("기록 지우기", false)
-	_clear_button.custom_minimum_size = Vector2(150, 56)
+	_clear_button.custom_minimum_size = Vector2(140, 56)
 	_clear_button.pressed.connect(_on_clear)
 	buttons.add_child(_clear_button)
 	var close_btn := UI.button("닫기", false)
-	close_btn.custom_minimum_size = Vector2(120, 56)
+	close_btn.custom_minimum_size = Vector2(110, 56)
 	close_btn.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click")
 		closed.emit()
@@ -84,6 +98,7 @@ func _build() -> void:
 	buttons.add_child(close_btn)
 	_status_label = UI.label("기록은 이 기기에만 저장됩니다. 서버로 보내지 않아요.", 14, Color(UI.PANEL_DARK, 0.8))
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status_label)
 
 
@@ -94,11 +109,25 @@ func _refresh() -> void:
 	_log_edit.scroll_vertical = 0
 
 
+func _on_export() -> void:
+	var result := Log.export_to_file()
+	_status_label.text = str(result.get("message", "기록을 내보냈어요."))
+	AudioManager.play_sfx("click" if bool(result.get("ok", false)) else "fail")
+
+
 func _on_copy() -> void:
 	if Log.copy_to_clipboard():
-		_status_label.text = "클립보드에 복사했어요. 메모장에 붙여 넣어 주세요."
+		_status_label.text = "전체 기록을 클립보드에 복사했어요. 메모장에 붙여 넣어 주세요."
 	else:
 		_status_label.text = "자동 복사가 안 돼요. 위 기록을 직접 선택해 복사해 주세요."
+	AudioManager.play_sfx("click")
+
+
+func _on_copy_summary() -> void:
+	if Log.copy_summary():
+		_status_label.text = "요약을 클립보드에 복사했어요."
+	else:
+		_status_label.text = "요약을 복사하지 못했어요."
 	AudioManager.play_sfx("click")
 
 

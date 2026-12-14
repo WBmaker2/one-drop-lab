@@ -34,6 +34,21 @@ static func copy_to_clipboard() -> bool:
 	return bool(e.copy_to_clipboard()) if e != null else false
 
 
+static func export_to_file() -> Dictionary:
+	var e := _evidence()
+	if e == null:
+		return {"ok": false, "message": "기록을 불러오지 못했어요.", "path": ""}
+	return e.export_to_file()
+
+
+static func copy_summary() -> bool:
+	var e := _evidence()
+	if e == null:
+		return false
+	DisplayServer.clipboard_set(e.summary_text())
+	return true
+
+
 static func clear() -> void:
 	var e := _evidence()
 	if e != null:

@@ -21,6 +21,7 @@ var current_screen: Control
 var current_kind := ""
 var current_level := 0
 var current_challenge := false
+var current_bonus_key := ""
 var pause_menu: Control
 var settings_panel: Control
 var results_panel: Control
@@ -117,7 +118,8 @@ func _unlock_audio() -> void:
 
 func _set_screen(new_screen: Control, kind: String) -> void:
 	if current_kind == "bench" and kind != "bench":
-		Log.event("level_abandon", {"level": str(Levels.get_level(current_level).id)})
+		var id := current_bonus_key if not current_bonus_key.is_empty() else str(Levels.get_level(current_level).id)
+		Log.event("level_abandon", {"level": id, "bonus": not current_bonus_key.is_empty()})
 	if current_screen != null and is_instance_valid(current_screen):
 		current_screen.queue_free()
 	current_screen = new_screen
@@ -138,6 +140,7 @@ func _clear_overlays() -> void:
 
 func show_title() -> void:
 	UI.text_scale = 1.0
+	current_challenge = false
 	_clear_overlays()
 	var title := TitleScreenScript.new()
 	title.start_requested.connect(_on_start_requested)
@@ -146,10 +149,12 @@ func show_title() -> void:
 	title.credits_requested.connect(_on_credits_requested)
 	title.update_requested.connect(_on_update_requested)
 	_set_screen(title, "title")
+	current_bonus_key = ""
 
 
 func show_hub() -> void:
 	UI.text_scale = GameState.text_scale()
+	current_challenge = false
 	_unlock_audio()
 	_clear_overlays()
 	var hub := HubScreenScript.new()
@@ -157,12 +162,15 @@ func show_hub() -> void:
 	hub.settings_requested.connect(_on_settings_requested)
 	hub.album_requested.connect(_on_album_requested)
 	hub.title_requested.connect(show_title)
+	hub.ending_requested.connect(show_ending)
 	_set_screen(hub, "hub")
+	current_bonus_key = ""
 
 
 func start_level(index: int, attempt: int = 0, challenge: bool = false) -> void:
 	UI.text_scale = GameState.text_scale()
 	current_challenge = challenge
+	current_bonus_key = ""
 	_unlock_audio()
 	_clear_overlays()
 	current_level = clampi(index, 0, Levels.count() - 1)
@@ -174,6 +182,26 @@ func start_level(index: int, attempt: int = 0, challenge: bool = false) -> void:
 	var bench := BenchScreenScript.new()
 	bench.setup(current_level, attempt, challenge)
 	bench.level_cleared.connect(_on_level_cleared)
+	bench.exit_requested.connect(show_hub)
+	bench.pause_requested.connect(_on_pause_requested)
+	_set_screen(bench, "bench")
+
+
+func start_bonus(key: String, attempt: int = 0) -> void:
+	UI.text_scale = GameState.text_scale()
+	current_challenge = false
+	current_level = -1
+	current_bonus_key = key
+	_unlock_audio()
+	_clear_overlays()
+	var level := Levels.bonus_level(key)
+	if level.is_empty():
+		show_ending()
+		return
+	Log.event("bonus_start", {"level": str(level.id), "attempt": attempt})
+	var bench := BenchScreenScript.new()
+	bench.setup_bonus(key, attempt)
+	bench.bonus_cleared.connect(_on_bonus_cleared)
 	bench.exit_requested.connect(show_hub)
 	bench.pause_requested.connect(_on_pause_requested)
 	_set_screen(bench, "bench")
@@ -211,7 +239,12 @@ func _on_guest_requested(index: int) -> void:
 
 func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfect: bool) -> void:
 	UI.text_scale = GameState.text_scale()
-	GameState.set_result(index, stars, pours)
+	current_kind = "bench_done"
+	if current_challenge:
+		# Bonus challenges must not overwrite campaign stars.
+		GameState.set_bonus_result("four_pours", stars, pours)
+	else:
+		GameState.set_result(index, stars, pours)
 	var results := ResultsPanelScript.new()
 	results.setup(index, stars, pours, attempts, perfect, current_challenge)
 	results.next_requested.connect(func() -> void:
@@ -239,6 +272,7 @@ func _on_level_cleared(index: int, stars: int, pours: int, attempts: int, perfec
 
 func show_ending() -> void:
 	UI.text_scale = GameState.text_scale()
+	current_challenge = false
 	_clear_overlays()
 	var ending := EndingPanelScript.new()
 	ending.hub_requested.connect(func() -> void:
@@ -253,8 +287,42 @@ func show_ending() -> void:
 		ending.queue_free()
 		start_level(4, 0, true)
 	)
+	ending.bonus_challenge_requested.connect(func(key: String) -> void:
+		ending.queue_free()
+		start_bonus(key)
+	)
 	overlay_host.add_child(ending)
 	ending.move_to_front()
+
+
+func _on_bonus_cleared(key: String, stars: int, pours: int, attempts: int, perfect: bool) -> void:
+	UI.text_scale = GameState.text_scale()
+	current_kind = "bench_done"
+	GameState.set_bonus_result(key, stars, pours)
+	var level := Levels.bonus_level(key)
+	if level.is_empty():
+		show_ending()
+		return
+	var results := ResultsPanelScript.new()
+	results.setup_bonus(key, level, stars, pours, attempts, perfect)
+	results.next_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		show_ending()
+	)
+	results.retry_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		start_bonus(key, 0)
+	)
+	results.hub_requested.connect(func() -> void:
+		results.queue_free()
+		results_panel = null
+		show_hub()
+	)
+	overlay_host.add_child(results)
+	results.move_to_front()
+	results_panel = results
 
 
 func _on_pause_requested() -> void:
@@ -315,11 +383,16 @@ func _on_settings_requested() -> void:
 func _on_text_scale_changed() -> void:
 	var kind := current_kind
 	var level := current_level
+	var bonus := current_bonus_key
+	var challenge := current_challenge
 	UI.text_scale = GameState.text_scale()
 	_clear_overlays()
 	get_tree().paused = false
 	if kind == "bench":
-		start_level(level)
+		if not bonus.is_empty():
+			start_bonus(bonus)
+		else:
+			start_level(level, 0, challenge)
 	elif kind == "hub":
 		show_hub()
 	else:
@@ -364,7 +437,14 @@ func _on_credits_requested() -> void:
 
 
 func _on_update_requested() -> void:
-	var body := "2026-12-14 · v0.2 업데이트\n"
+	var body := "2026-12-14 · v0.3 업데이트\n"
+	body += "• 손님에게 걸어가 대화한 뒤 조제대로 들어가요.\n"
+	body += "• 연못과 덤불이 있는 마당, 잠긴 손님 안내를 넣었어요.\n"
+	body += "• 느긋한 실험(붓기 1번 추가)과 조작 안내 다시 보기를 넣었어요.\n"
+	body += "• 플레이 기록 요약과 기록 파일 저장을 추가했어요.\n"
+	body += "• 보너스 도전 '이슬의 7/12'를 추가했어요.\n"
+	body += "• 웹 로딩 크기와 첫 화면 시간을 측정했어요.\n\n"
+	body += "2026-12-14 · v0.2 업데이트\n"
 	body += "• 플레이 기록과 F2 증거 패널을 추가했어요.\n"
 	body += "• 첫 병/잔 안내와 8초 힌트 넛지를 넣었어요.\n"
 	body += "• 마당을 격자형으로 바꿔 슬라임이 손님에게 걸어가요.\n"

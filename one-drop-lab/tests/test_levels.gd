@@ -46,5 +46,16 @@ func _init() -> void:
 	assert(_sum(levels[4], [1], Levels.MOON).equals(levels[4].cups[1].bands[0].target))
 	assert(_sum(levels[4], [0], Levels.MOON).equals(levels[4].cups[2].bands[0].target))
 	assert(4 == int(levels[4].optimal))
+
+	# Bonus transfer level: 7/12 = 1/3 + 1/4, with a 3-pour alternative.
+	var bonuses := Levels.bonus_all()
+	assert(bonuses.size() == 1, "bonus should have one level")
+	var bonus: Dictionary = bonuses[0]
+	assert(int(bonus.pour_limit) >= int(bonus.optimal), "bonus pour limit below optimal")
+	assert(2 == int(bonus.optimal))
+	assert(_sum(bonus, [0, 1], Levels.MOON).equals(bonus.cups[0].bands[0].target), "1/3 + 1/4 should equal 7/12")
+	assert(_sum(bonus, [0, 2, 3], Levels.MOON).equals(bonus.cups[0].bands[0].target), "1/3 + 1/6 + 1/12 should equal 7/12")
+	assert(not Levels.bonus_level(str(bonus.id)).is_empty(), "bonus lookup should find the level")
+	assert(Levels.bonus_level("missing").is_empty(), "unknown bonus lookup should be empty")
 	print("LEVEL_TESTS_OK")
 	quit()

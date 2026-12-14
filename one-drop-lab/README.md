@@ -17,18 +17,27 @@
 |---|---|
 | ![타이틀](../docs/screenshots/title.png) | ![마당](../docs/screenshots/hub.png) |
 
-![조제대](../docs/screenshots/bench.png)
-
-| 플레이 기록 | 설정 |
+| 마당 대화 | 조제대 |
 |---|---|
-| ![플레이 기록](../docs/screenshots/playtest.png) | ![설정](../docs/screenshots/settings.png) |
+| ![마당 대화](../docs/screenshots/dialogue.png) | ![조제대](../docs/screenshots/bench.png) |
+
+| 보너스 7/12 | 결과 |
+|---|---|
+| ![보너스 7/12](../docs/screenshots/bonus.png) | ![결과](../docs/screenshots/results.png) |
+
+| 축제 엔딩 | 플레이 기록 | 설정 |
+|---|---|---|
+| ![축제 엔딩](../docs/screenshots/ending.png) | ![플레이 기록](../docs/screenshots/playtest.png) | ![설정](../docs/screenshots/settings.png) |
 
 ## 조작
 
 ### 마당
 
 - 방향키/WASD 또는 화면 왼쪽 아래 D-pad로 이동합니다.
-- 손님을 누르거나 `만나기` 버튼으로 조제대에 들어갑니다.
+- 손님을 누르면 인접 칸까지 걸어가 대화를 열고, `조제대로`를 누르면 조제대에 들어갑니다.
+- `말 걸기` 버튼이나 `E`/`Space`/`Enter`로 가까운 손님과 이야기합니다.
+- 잠긴 손님은 "아직 준비 중이에요"라고 알려 줍니다.
+- 캠페인 클리어 후에는 `축제·도전`으로 엔딩과 보너스에 다시 들어갈 수 있습니다.
 
 ### 조제대
 
@@ -45,14 +54,16 @@
 - 목표를 넘기면 그 시도는 끝나고, 정확한 넘침 양을 보여 줍니다.
 - 실패해도 바로 다시 시도할 수 있습니다.
 
-## v0.2 기능
+## v0.3 기능
 
-- 로컬 플레이 기록(JSONL)과 F2 기록 패널
-- 첫 병/잔 온보딩, 8초 힌트 넛지
-- 격자 마당과 슬라임 이동
-- 글자 크기 3단계 (설정)
-- 엔딩의 `도전: 4붓기`
-- 한국어 로딩 스플래시
+- 손님에게 걸어가 대화한 뒤 조제대로 들어가는 마당
+- 연못·덤불·바위 장애물과 BFS 자동 이동, 잠긴 손님 안내
+- 플레이 기록 요약(첫 병/첫 붓기, 재시도, 힌트, 마당 이동)과 JSONL 파일 저장
+- `느긋한 실험`(붓기 1회 추가), `조작 안내 다시 보기`
+- 보너스 `도전: 7/12` (이슬)와 캠페인 별과 분리된 보너스 기록
+- 캠페인 클리어 후 마당의 `축제·도전` 버튼
+- 웹 빌드에서 불필요 리소스 제외 + Pretendard 서브셋 (전송 약 10.15MB)
+- 한국어 로딩 스플래시와 gzip 로컬 서버
 
 ## 손님과 레벨
 
@@ -64,7 +75,14 @@
 | 노을 | 금빛 3/4 + 파란색 1/4 | 부분-전체와 보수 |
 | 별이 | 3/4, 1/2, 1컵 | 제한된 재료의 배분 |
 
-별 3개는 첫 시도에 최소 붓기로 성공하면 받습니다. 힌트는 별을 깎지 않고, `완벽한 한 방울` 도장만 사라집니다.
+보너스 도전:
+
+| 도전 | 목표 | 최적 | 대안 |
+|---|---|---|---|
+| 4붓기 | 별이의 세 잔 | 4붓기 | - |
+| 이슬의 7/12 | 7/12컵 | 1/3 + 1/4 (2붓기) | 1/3 + 1/6 + 1/12 (3붓기) |
+
+별 3개는 첫 시도에 최소 붓기로 성공하면 받습니다. 힌트는 별을 깎지 않고, `완벽한 한 방울` 도장만 사라집니다. 보너스 도전의 별은 캠페인 15별과 따로 저장됩니다.
 
 ## 실행
 
@@ -79,10 +97,20 @@ Godot 에디터에서 `project.godot`을 열고 F5를 눌러도 됩니다.
 
 ```bash
 ./one-drop-lab/tools/build_web.sh
-python3 -m http.server 8080 --directory one-drop-lab/build/web
+python3 one-drop-lab/tools/serve_web.py --port 8080
 ```
 
-`http://localhost:8080`에서 확인합니다. GitHub Pages 배포는 다음 스크립트를 사용합니다.
+`http://localhost:8080`에서 확인합니다. `serve_web.py`는 gzip 전송을 흉내 냅니다.
+`measure_web.sh`는 원본/gzip 크기를 표로 보여 줍니다.
+
+폰트를 바꾸거나 새 문장을 추가해 글자가 빠지면:
+
+```bash
+./one-drop-lab/tools/subset_fonts.sh
+```
+
+원본 폰트는 `docs/fonts-original/`에 있고, 서브셋 폰트는 `art/fonts/`에 있습니다.
+GitHub Pages 배포는 다음 스크립트를 사용합니다.
 
 ```bash
 ./one-drop-lab/tools/deploy_pages.sh
@@ -95,10 +123,14 @@ python3 -m http.server 8080 --directory one-drop-lab/build/web
 ```bash
 "$GODOT" --headless --path one-drop-lab --script "res://tests/test_fraction.gd"
 "$GODOT" --headless --path one-drop-lab --script "res://tests/test_levels.gd"
+"$GODOT" --headless --path one-drop-lab --script "res://tests/test_hub_path.gd"
+"$GODOT" --headless --path one-drop-lab --script "res://tests/test_font_coverage.gd"
 ```
 
 - `test_fraction.gd`: 분수 덧셈, 비교, 기약분수, 대분수 표기
-- `test_levels.gd`: 5개 레벨 데이터와 문서에 적힌 최적 조합 검증
+- `test_levels.gd`: 5개 캠페인 + 보너스 7/12의 두 해 검증
+- `test_hub_path.gd`: BFS, 장애물, 5명 손님 도달 가능성
+- `test_font_coverage.gd`: 서브셋 폰트의 글자 커버리지
 
 ## 구조
 
@@ -107,14 +139,16 @@ one-drop-lab/
 ├─ main.tscn / main.gd          # 화면 전환, 저장, 오버레이
 ├─ scripts/
 │  ├─ fractions/fraction.gd     # 정수 기반 분수 연산
-│  ├─ levels/levels.gd          # 5개 레벨 데이터
+│  ├─ levels/levels.gd          # 캠페인 5개 + 보너스 7/12
 │  ├─ bench/bench_screen.gd     # 조제대 퍼즐
-│  ├─ screens/                  # 타이틀, 마당
+│  ├─ screens/                  # 타이틀, 마당, hub_layout/hub_path
 │  ├─ ui/                       # 비커, 병 카드, 결과, 설정, 모달
+│  ├─ evidence.gd               # 로컬 JSONL 기록 (autoload)
 │  └─ save/game_state.gd        # 로컬 저장 (autoload)
-├─ art/fonts/Pretendard-*.otf   # SIL OFL 1.1
+├─ art/fonts/Pretendard-*.otf   # SIL OFL 1.1 서브셋
 ├─ art/shaders/hue_shift.gdshader
 ├─ audio/                       # 직접 만든 CC0 톤
+├─ tools/                       # 빌드, 측정, 폰트 서브셋, 로컬 서버
 └─ tests/
 ```
 

@@ -4,8 +4,56 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/Volumes/ External Drive 256G/Download-Ex/Godot.app/Contents/MacOS/Godot}"
 OUT="$ROOT/one-drop-lab/build/web"
+TMP="$(mktemp -d)"
+PROJECT="$TMP/project"
+trap 'rm -rf "$TMP"' EXIT
 
-"$GODOT" --headless --path "$ROOT/one-drop-lab" --export-release "Web" "$OUT/index.html"
+rm -rf "$OUT"
+mkdir -p "$OUT" "$PROJECT"
+
+# Build from a clean copy without editor-only tools. This keeps the Godot AI
+# plugin and its runtime helper out of the shipped PCK while leaving the
+# developer project (and the open editor) untouched.
+rsync -a \
+  --exclude='.godot' \
+  --exclude='build' \
+  --exclude='addons' \
+  "$ROOT/one-drop-lab/" "$PROJECT/"
+
+python3 - "$PROJECT/project.godot" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+out = []
+skip_section = False
+for line in lines:
+    stripped = line.strip()
+    if stripped == "[editor_plugins]":
+        skip_section = True
+        continue
+    if stripped.startswith("[") and stripped.endswith("]"):
+        skip_section = False
+    if skip_section:
+        continue
+    if stripped.startswith("_mcp_game_helper="):
+        continue
+    out.append(line)
+path.write_text("\n".join(out) + "\n", encoding="utf-8")
+PY
+
+"$GODOT" --headless --path "$PROJECT" --editor --quit >"$TMP/import.log" 2>&1 || {
+  echo "가져오기 실패 — 마지막 로그:" >&2
+  tail -60 "$TMP/import.log" >&2
+  exit 1
+}
+
+"$GODOT" --headless --path "$PROJECT" --export-release "Web" "$OUT/index.html" >"$TMP/export.log" 2>&1 || {
+  echo "내보내기 실패 — 마지막 로그:" >&2
+  tail -60 "$TMP/export.log" >&2
+  exit 1
+}
 
 # Godot's web shell defaults to lang="en"; this game is Korean.
 python3 - "$OUT/index.html" <<'PY'
@@ -33,3 +81,4 @@ PY
 
 touch "$OUT/.nojekyll"
 echo "Web build: $OUT"
+"$ROOT/one-drop-lab/tools/measure_web.sh" "$OUT"

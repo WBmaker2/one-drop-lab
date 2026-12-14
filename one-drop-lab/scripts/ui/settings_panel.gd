@@ -9,7 +9,9 @@ var _text_btn: Button
 var _music_btn: Button
 var _sfx_btn: Button
 var _motion_btn: Button
+var _lenient_btn: Button
 var _reset_btn: Button
+var _status_label: Label
 var _reset_armed := false
 
 
@@ -32,7 +34,7 @@ func _build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(520, 0)
+	panel.custom_minimum_size = Vector2(600, 0)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 30)
@@ -48,24 +50,35 @@ func _build() -> void:
 	box.add_child(title)
 	box.add_child(UI.spacer(4))
 
-	_text_btn = UI.button("", false)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	box.add_child(grid)
+	_text_btn = _grid_button()
 	_text_btn.pressed.connect(_cycle_text_scale)
-	box.add_child(_text_btn)
-	_music_btn = UI.button("", false)
+	grid.add_child(_text_btn)
+	_music_btn = _grid_button()
 	_music_btn.pressed.connect(func() -> void: _toggle("music"))
-	box.add_child(_music_btn)
-	_sfx_btn = UI.button("", false)
+	grid.add_child(_music_btn)
+	_sfx_btn = _grid_button()
 	_sfx_btn.pressed.connect(func() -> void: _toggle("sfx"))
-	box.add_child(_sfx_btn)
-	_motion_btn = UI.button("", false)
+	grid.add_child(_sfx_btn)
+	_motion_btn = _grid_button()
 	_motion_btn.pressed.connect(func() -> void: _toggle("reduced_motion"))
-	box.add_child(_motion_btn)
+	grid.add_child(_motion_btn)
+	_lenient_btn = UI.button("", false)
+	_lenient_btn.custom_minimum_size = Vector2(0, 52)
+	_lenient_btn.add_theme_font_size_override("font_size", UI.s(17))
+	_lenient_btn.pressed.connect(func() -> void: _toggle("relaxed"))
+	box.add_child(_lenient_btn)
 	_refresh_toggles()
 
 	box.add_child(UI.spacer(6))
-	var note := UI.label("설정은 바로 저장돼요.", 14, Color(UI.PANEL_DARK, 0.8))
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(note)
+	_status_label = UI.label("설정은 바로 저장돼요. 느긋한 실험은 다음 조제대부터 적용돼요.", 13, Color(UI.PANEL_DARK, 0.8))
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_status_label)
 	var note2 := UI.label("글자 크기를 바꾸면 현재 화면을 다시 시작해요.", 12, Color(UI.PANEL_DARK, 0.7))
 	note2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note2)
@@ -77,6 +90,10 @@ func _build() -> void:
 		playtest_requested.emit()
 	)
 	box.add_child(playtest_btn)
+	var tutorial_btn := UI.button("조작 안내 다시 보기", false)
+	tutorial_btn.add_theme_font_size_override("font_size", UI.s(17))
+	tutorial_btn.pressed.connect(_on_tutorial_replay)
+	box.add_child(tutorial_btn)
 	_reset_btn = UI.button("기록 지우기", false)
 	_reset_btn.add_theme_font_size_override("font_size", UI.s(17))
 	_reset_btn.pressed.connect(_on_reset_pressed)
@@ -96,13 +113,24 @@ func _cycle_text_scale() -> void:
 	var next := (current + 1) % 3
 	GameState.set_setting("text_scale", next)
 	UI.text_scale = GameState.text_scale()
+	Log.event("text_scale_changed", {"value": next})
 	_refresh_toggles()
 	text_scale_changed.emit()
 
 
+func _grid_button() -> Button:
+	var button := UI.button("", false)
+	button.custom_minimum_size = Vector2(0, 52)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", UI.s(17))
+	return button
+
+
 func _toggle(key: String) -> void:
 	AudioManager.play_sfx("click")
-	GameState.set_setting(key, not bool(GameState.setting(key, false)))
+	var value := not bool(GameState.setting(key, false))
+	GameState.set_setting(key, value)
+	Log.event("setting_toggle", {"key": key, "value": value})
 	_refresh_toggles()
 
 
@@ -113,6 +141,14 @@ func _refresh_toggles() -> void:
 	_set_toggle_text(_music_btn, "음악", bool(GameState.setting("music", true)))
 	_set_toggle_text(_sfx_btn, "효과음", bool(GameState.setting("sfx", true)))
 	_set_toggle_text(_motion_btn, "움직임 줄이기", bool(GameState.setting("reduced_motion", false)))
+	_set_toggle_text(_lenient_btn, "느긋한 실험", bool(GameState.setting("relaxed", false)))
+
+
+func _on_tutorial_replay() -> void:
+	AudioManager.play_sfx("page")
+	GameState.set_tutorial_done(false)
+	Log.event("tutorial_reset", {})
+	_status_label.text = "다음 조제대에서 조작 안내를 다시 보여 드려요."
 
 
 func _set_toggle_text(button: Button, label: String, value: bool) -> void:

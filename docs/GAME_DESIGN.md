@@ -20,6 +20,7 @@
 | [technical-design.md](technical-design.md) | Godot 구조, 분수 연산, 터치, 웹 배포, QA |
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | 구현된 범위, 설계와 다른 점, 테스트 |
 | [IMPLEMENTATION_PLAN_v0.2.md](IMPLEMENTATION_PLAN_v0.2.md) | v0.2 구현 계획과 완료 기준 |
+| [IMPLEMENTATION_PLAN_v0.3.md](IMPLEMENTATION_PLAN_v0.3.md) | v0.3 구현 계획: 증거 도구·마당 대화·7/12 도전·웹 로딩 |
 | [PLAYTEST.md](PLAYTEST.md) | 5인 플레이테스트 스크립트 |
 | [PLAYTEST_RESULTS.md](PLAYTEST_RESULTS.md) | 자가 QA 기록과 5인 테스트 표 |
 | [UPDATELOG.md](UPDATELOG.md) | 변경 기록 |
@@ -180,6 +181,8 @@
 - 클리어한 레벨은 마당에서 다시 만날 수 있습니다.
 - 최고 별, 최소 붓기 기록을 로컬에 저장합니다.
 - "완벽한 한 방울" 도장: 첫 시도 + 최소 붓기 + 힌트 없음.
+- v0.3 보너스: 캠페인 클리어 후 `도전: 4붓기`와 `도전: 7/12`를 엽니다.
+  두 도전의 별은 캠페인 15별과 분리해 저장합니다.
 
 ---
 
@@ -447,6 +450,7 @@
 ### 포함
 
 - 5개 레벨 캠페인
+- 보너스 도전 2개 (4붓기, 7/12)
 - 연구소 마당 허브 (격자 이동 + 대화)
 - 타이틀, 결과, 일시정지, 설정
 - 별, 손님 카드, 칭호
@@ -557,4 +561,6 @@
 - 학습 계약과 검증: [learning-loop-contract.md](learning-loop-contract.md)
 - 레벨 수치와 연출: [level-plan.md](level-plan.md)
 - Godot 구조와 웹/터치: [technical-design.md](technical-design.md)
+- v0.3 구현 계획: [IMPLEMENTATION_PLAN_v0.3.md](IMPLEMENTATION_PLAN_v0.3.md)
+- 구현 노트: [IMPLEMENTATION.md](IMPLEMENTATION.md)
 - 변경 기록: [UPDATELOG.md](UPDATELOG.md)

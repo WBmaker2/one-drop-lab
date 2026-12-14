@@ -10,6 +10,8 @@ var pours := 0
 var attempts := 0
 var perfect := false
 var challenge := false
+var is_bonus := false
+var bonus_key := ""
 var level: Dictionary = {}
 
 
@@ -20,7 +22,21 @@ func setup(index: int, star_count: int, pour_count: int, attempt_count: int, is_
 	attempts = attempt_count
 	perfect = is_perfect
 	challenge = is_challenge
+	is_bonus = false
+	bonus_key = ""
 	level = Levels.get_level(index)
+
+
+func setup_bonus(key: String, level_data: Dictionary, star_count: int, pour_count: int, attempt_count: int, is_perfect: bool) -> void:
+	level_index = -1
+	stars = star_count
+	pours = pour_count
+	attempts = attempt_count
+	perfect = is_perfect
+	challenge = true
+	is_bonus = true
+	bonus_key = key
+	level = level_data
 
 
 func _ready() -> void:
@@ -53,7 +69,7 @@ func _build() -> void:
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 
-	var title := UI.label("도전 성공!" if challenge else "딱 맞았어요!", 38, UI.INK, true)
+	var title := UI.label("도전 성공!" if (challenge or is_bonus) else "딱 맞았어요!", 38, UI.INK, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var guest := UI.label("%s의 영약이 완성됐어요." % level.guest, 20, UI.PANEL_DARK, false)
@@ -100,7 +116,7 @@ func _build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 10)
 	box.add_child(buttons)
-	var next_label := "축제로" if level_index >= Levels.count() - 1 else "다음 손님"
+	var next_label := "축제로" if (is_bonus or level_index >= Levels.count() - 1) else "다음 손님"
 	var next_btn := UI.button(next_label, true)
 	next_btn.custom_minimum_size = Vector2(170, 0)
 	next_btn.pressed.connect(func() -> void:
@@ -123,7 +139,7 @@ func _build() -> void:
 	)
 	buttons.add_child(hub_btn)
 
-	if level_index >= Levels.count() - 1:
+	if not is_bonus and level_index >= Levels.count() - 1:
 		var total := GameState.total_stars()
 		var ending := "별 %d / %d" % [total, Levels.count() * 3]
 		if total >= Levels.count() * 3:

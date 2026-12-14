@@ -3,6 +3,7 @@ extends Control
 signal hub_requested
 signal title_requested
 signal challenge_requested
+signal bonus_challenge_requested(key: String)
 
 
 func _ready() -> void:
@@ -24,7 +25,7 @@ func _build() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(940, 590)
+	panel.custom_minimum_size = Vector2(960, 620)
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 30)
@@ -71,7 +72,10 @@ func _build() -> void:
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(more)
 
-	box.add_child(UI.spacer(4))
+	box.add_child(UI.spacer(2))
+	var bonus_title := UI.label("보너스 도전", 15, UI.PANEL_DARK, true)
+	bonus_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(bonus_title)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 10)
@@ -83,13 +87,12 @@ func _build() -> void:
 		hub_requested.emit()
 	)
 	buttons.add_child(hub)
-	var challenge := UI.button("도전: 4붓기", false)
-	challenge.custom_minimum_size = Vector2(170, 0)
-	challenge.pressed.connect(func() -> void:
-		AudioManager.play_sfx("click")
+	buttons.add_child(_challenge_box("도전: 4붓기", "four_pours", func() -> void:
 		challenge_requested.emit()
-	)
-	buttons.add_child(challenge)
+	))
+	buttons.add_child(_challenge_box("도전: 7/12", "bonus_7_12", func() -> void:
+		bonus_challenge_requested.emit("bonus_7_12")
+	))
 	var title_btn := UI.button("타이틀로", false)
 	title_btn.custom_minimum_size = Vector2(150, 0)
 	title_btn.pressed.connect(func() -> void:
@@ -97,7 +100,27 @@ func _build() -> void:
 		title_requested.emit()
 	)
 	buttons.add_child(title_btn)
+	var note := UI.label("보너스 도전 기록은 캠페인 별과 따로 저장돼요.", 13, Color(UI.PANEL_DARK, 0.8))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(note)
 	AudioManager.play_sfx("success", -5.0)
+
+
+func _challenge_box(label: String, key: String, action: Callable) -> VBoxContainer:
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 2)
+	var button := UI.button(label, false)
+	button.custom_minimum_size = Vector2(190, 0)
+	button.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click")
+		action.call()
+	)
+	wrap.add_child(button)
+	var earned := clampi(GameState.bonus_stars(key), 0, 3)
+	var star_label := UI.label("★".repeat(earned) + "☆".repeat(3 - earned), 13, UI.GOLD_DARK, true)
+	star_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wrap.add_child(star_label)
+	return wrap
 
 
 func _guest_card(index: int, level: Dictionary) -> PanelContainer:
