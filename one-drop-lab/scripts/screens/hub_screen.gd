@@ -125,10 +125,15 @@ func _build() -> void:
 	top.add_child(tabs)
 	tabs.add_child(_chapter_tab(1, "1장"))
 	tabs.add_child(_chapter_tab(2, "2장"))
+	var star_total := GameState.chapter_stars(chapter)
 	var max_stars := Levels.chapter_max_stars(chapter)
-	var star_text := "별 %d / %d" % [GameState.chapter_stars(chapter), max_stars]
 	if chapter == 2:
-		star_text = "2장 별 %d / %d" % [GameState.chapter_stars(chapter), max_stars]
+		# Chapter 2's ending total includes its two challenges.
+		star_total = GameState.chapter_total_stars(2)
+		max_stars += Levels.bonus_keys(2).size() * 3
+	var star_text := "별 %d / %d" % [star_total, max_stars]
+	if chapter == 2:
+		star_text = "2장 별 %d / %d" % [star_total, max_stars]
 	var star_label := UI.label(star_text, 20, UI.INK, true)
 	star_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top.add_child(star_label)
